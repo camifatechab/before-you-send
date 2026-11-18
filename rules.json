@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "wall-fire-rating",
+      "title": "Walls have a fire rating",
+      "category": "Walls",
+      "type": "required",
+      "property": "Fire Rating"
+    },
+    {
+      "id": "room-name",
+      "title": "Rooms have a name",
+      "category": "Rooms",
+      "type": "required",
+      "property": "Name"
+    },
+    {
+      "id": "room-number",
+      "title": "Rooms have a number",
+      "category": "Rooms",
+      "type": "required",
+      "property": "Number"
+    },
+    {
+      "id": "door-min-width",
+      "title": "Doors are at least 900 mm wide",
+      "category": "Doors",
+      "type": "minimum",
+      "property": "Width",
+      "min": 900,
+      "unit": "mm"
+    }
+  ]
+}
