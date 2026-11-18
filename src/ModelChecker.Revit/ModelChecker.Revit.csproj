@@ -27,6 +27,13 @@
     </Reference>
   </ItemGroup>
 
+  <!-- Revit has its own TaskDialog; the Windows Forms one must not be imported everywhere. -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\ModelChecker.Core\ModelChecker.Core.csproj" />
   </ItemGroup>
