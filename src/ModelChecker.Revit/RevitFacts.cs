@@ -71,21 +71,32 @@ public static class RevitFacts
         return facts;
     }
 
-    /// <summary>Looks on the element first, then on its type (fire rating and door width live on the type).</summary>
+    /// <summary>
+    /// Finds the parameter that actually holds the value. A placed element can carry an empty copy of a
+    /// parameter (for example a door's Width) while the real value lives on its type, so every place is
+    /// tried in order and the first one with a value wins. If none has a value, the first one found is
+    /// returned, so the rule reports "empty" (fail) rather than "not found" (cannot check).
+    /// </summary>
     private static Parameter? Find(Element element, Element? type, string name)
     {
+        var candidates = new List<Parameter?>();
         if (KnownParameters.TryGetValue(name, out var builtIns))
         {
             foreach (var bip in builtIns)
             {
-                var p = element.get_Parameter(bip) ?? type?.get_Parameter(bip);
-                if (p != null)
-                    return p;
+                candidates.Add(element.get_Parameter(bip));
+                candidates.Add(type?.get_Parameter(bip));
             }
         }
+        candidates.Add(element.LookupParameter(name));
+        candidates.Add(type?.LookupParameter(name));
 
-        return element.LookupParameter(name) ?? type?.LookupParameter(name);
+        var found = candidates.Where(p => p != null).Select(p => p!).ToList();
+        return found.FirstOrDefault(HasRealValue) ?? found.FirstOrDefault();
     }
+
+    private static bool HasRealValue(Parameter p) =>
+        p.HasValue && (p.StorageType != StorageType.String || !string.IsNullOrWhiteSpace(p.AsString()));
 
     /// <summary>Reads a parameter as text or a number. Lengths are converted from Revit's feet to millimetres.</summary>
     private static object? Read(Parameter p)
