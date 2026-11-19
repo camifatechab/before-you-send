@@ -1,6 +1,8 @@
-# 1. Project Title: Model Checker for Revit
+# 1. Project Title: Before You Send
 
 A Revit 2026 plugin that checks a model for missing or wrong information before it is shared.
+
+The code projects keep their working name `ModelChecker`; users only see "Before You Send".
 
 > Status: proof-of-concept in progress for the Technical Design Review (26 Nov 2026).
 > Sections marked *(to do)* are filled in as the project develops.
@@ -71,14 +73,14 @@ Requirements: Windows, Revit 2026, the .NET 10 SDK.
 
 1. Close Revit.
 2. In this folder, run `powershell -ExecutionPolicy Bypass -File scripts\install.ps1`.
-3. Start Revit and choose **Always Load** when it asks about the Model Checker plugin.
+3. Start Revit and choose **Always Load** when it asks about Before You Send.
 
 Run the tests with `dotnet test tests\ModelChecker.Core.Tests`.
 
 ## 11. How to Use the Application
 
 1. Open a Revit project (for example the Snowdon Towers sample that ships with Revit 2026).
-2. Go to the **Model Checker** tab and click **Check model**.
+2. Go to the **Before You Send** tab and click **Check model**.
 3. Read the summary. The failing elements are selected in the model.
 
 To change a limit, edit `rules.json` in the installed plugin folder and click **Check model** again.

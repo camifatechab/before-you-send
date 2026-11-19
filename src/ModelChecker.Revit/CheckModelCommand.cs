@@ -14,7 +14,7 @@ namespace ModelChecker.Revit;
 [Transaction(TransactionMode.ReadOnly)]
 public class CheckModelCommand : IExternalCommand
 {
-    private const string Title = "Model Checker";
+    private const string Title = "Results";
 
     public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
     {

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Tells Revit to load the plugin. scripts/install.ps1 copies this file to
-     %APPDATA%\Autodesk\Revit\Addins\2026\ and the plugin files to the ModelChecker folder beside it. -->
+     %APPDATA%\Autodesk\Revit\Addins\2026\ and the plugin files to the BeforeYouSend folder beside it. -->
 <RevitAddIns>
   <AddIn Type="Application">
-    <Name>Model Checker</Name>
-    <Assembly>ModelChecker\ModelChecker.Revit.dll</Assembly>
+    <Name>Before You Send</Name>
+    <Assembly>BeforeYouSend\ModelChecker.Revit.dll</Assembly>
     <AddInId>5e3d720b-5dce-4492-a254-6c6a74a040ef</AddInId>
     <FullClassName>ModelChecker.Revit.App</FullClassName>
     <VendorId>MCHK</VendorId>
-    <VendorDescription>Model Checker for Revit (student project)</VendorDescription>
+    <VendorDescription>Before You Send: a pre-handoff model check for Revit (student project)</VendorDescription>
   </AddIn>
 </RevitAddIns>

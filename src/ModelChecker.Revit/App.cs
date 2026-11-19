@@ -3,10 +3,10 @@ using Autodesk.Revit.UI;
 
 namespace ModelChecker.Revit;
 
-/// <summary>Runs when Revit starts: adds the "Model Checker" tab and its button.</summary>
+/// <summary>Runs when Revit starts: adds the "Before You Send" tab and its button.</summary>
 public class App : IExternalApplication
 {
-    public const string TabName = "Model Checker";
+    public const string TabName = "Before You Send";
 
     public Result OnStartup(UIControlledApplication application)
     {
@@ -19,7 +19,7 @@ public class App : IExternalApplication
             Assembly.GetExecutingAssembly().Location,
             typeof(CheckModelCommand).FullName)
         {
-            ToolTip = "Checks the open model against rules.json and selects the elements that fail.",
+            ToolTip = "Checks the open model before you send it, and selects the elements that need fixing.",
         };
         panel.AddItem(button);
 
