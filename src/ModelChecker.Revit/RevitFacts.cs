@@ -42,7 +42,12 @@ public static class RevitFacts
             if (!Categories.TryGetValue(group.Key, out var bic))
                 continue; // reported to the user by the command
 
-            var properties = group.Select(r => r.Property).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var properties = group
+                .Where(r => r.Type != RuleType.Level)
+                .Select(r => r.Property)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var needsPosition = group.Any(r => r.Type == RuleType.Level);
             var elements = new FilteredElementCollector(doc)
                 .OfCategory(bic)
                 .WhereElementIsNotElementType()
@@ -64,12 +69,60 @@ public static class RevitFacts
                     group.Key,
                     DisplayName(element, type),
                     LevelName(doc, element),
-                    values));
+                    values,
+                    needsPosition ? BaseElevation(doc, element) : null));
             }
         }
 
         return facts;
     }
+
+    /// <summary>All levels with their heights in millimetres, and whether each is a real storey.</summary>
+    public static List<LevelInfo> CollectLevels(Document doc) =>
+        new FilteredElementCollector(doc)
+            .OfClass(typeof(Level))
+            .Cast<Level>()
+            .Select(l => new LevelInfo(
+                l.Name,
+                ToMm(l.ProjectElevation),
+                l.get_Parameter(BuiltInParameter.LEVEL_IS_BUILDING_STORY)?.AsInteger() != 0))
+            .ToList();
+
+    /// <summary>
+    /// Offsets that place an element above or below its level, in the order they are tried.
+    /// Walls use their base offset; doors and windows their sill height; floors their height offset.
+    /// </summary>
+    private static readonly BuiltInParameter[] OffsetParameters =
+    {
+        BuiltInParameter.WALL_BASE_OFFSET,
+        BuiltInParameter.INSTANCE_SILL_HEIGHT_PARAM,
+        BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM,
+        BuiltInParameter.INSTANCE_ELEVATION_PARAM,
+        BuiltInParameter.INSTANCE_FREE_HOST_OFFSET_PARAM,
+    };
+
+    /// <summary>
+    /// Where the element's bottom is, in millimetres, on the same scale as the level heights.
+    /// Preferred: assigned level height + the element's own offset (both from Revit's data, so they always
+    /// agree). Fallback: the bottom of the element's 3D bounding box.
+    /// </summary>
+    private static double? BaseElevation(Document doc, Element element)
+    {
+        if (doc.GetElement(element.LevelId) is not Level level)
+            return null;
+
+        foreach (var bip in OffsetParameters)
+        {
+            var p = element.get_Parameter(bip);
+            if (p is { HasValue: true, StorageType: StorageType.Double })
+                return ToMm(level.ProjectElevation + p.AsDouble());
+        }
+
+        var box = element.get_BoundingBox(null);
+        return box == null ? null : ToMm(box.Min.Z);
+    }
+
+    private static double ToMm(double feet) => UnitUtils.ConvertFromInternalUnits(feet, UnitTypeId.Millimeters);
 
     /// <summary>
     /// Finds the parameter that actually holds the value. A placed element can carry an empty copy of a

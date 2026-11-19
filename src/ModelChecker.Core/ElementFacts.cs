@@ -6,15 +6,28 @@ namespace ModelChecker.Core;
 /// <param name="Id">The element's id in the model, used to select it again later.</param>
 /// <param name="Category">For example "Walls", "Doors" or "Rooms".</param>
 /// <param name="Name">A readable name, usually the type name.</param>
-/// <param name="Level">The level (floor) the element belongs to, if any.</param>
+/// <param name="Level">The level (floor) the element is assigned to, if any.</param>
 /// <param name="Values">
 /// Property values by name. A missing key means the element does not have that property at all.
 /// A key with a null value means the property exists but is empty.
 /// Values are a string or a double; lengths are always in millimetres.
+/// </param>
+/// <param name="BaseElevation">
+/// Height (mm) of the element's bottom, measured the same way as <see cref="LevelInfo.Elevation"/>.
+/// Null when the element has no position the checker can read.
 /// </param>
 public sealed record ElementFacts(
     long Id,
     string Category,
     string Name,
     string? Level,
-    IReadOnlyDictionary<string, object?> Values);
+    IReadOnlyDictionary<string, object?> Values,
+    double? BaseElevation = null);
+
+/// <summary>One level of the model.</summary>
+/// <param name="Elevation">Height in millimetres.</param>
+/// <param name="IsStorey">
+/// True for real floors of the building. Reference levels (for example "Top of slab") are false:
+/// they belong to the storey below them.
+/// </param>
+public sealed record LevelInfo(string Name, double Elevation, bool IsStorey = true);

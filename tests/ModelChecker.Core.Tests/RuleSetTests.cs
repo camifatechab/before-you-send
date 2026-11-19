@@ -9,7 +9,7 @@ public class RuleSetTests
     {
         var rules = RuleSet.LoadFile(Path.Combine(AppContext.BaseDirectory, "rules.json"));
 
-        Assert.Equal(4, rules.Rules.Count);
+        Assert.Equal(6, rules.Rules.Count);
         var door = Assert.Single(rules.Rules, r => r.Id == "door-min-width");
         Assert.Equal(RuleType.Minimum, door.Type);
         Assert.Equal(900, door.Min);

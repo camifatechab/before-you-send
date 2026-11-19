@@ -29,15 +29,21 @@ public sealed record RuleSummary(Rule Rule, int Pass, int Fail, int CannotCheck)
 /// <summary>Runs every rule on every element of the rule's category.</summary>
 public static class Checker
 {
-    public static IReadOnlyList<CheckResult> Run(RuleSet rules, IEnumerable<ElementFacts> elements)
+    public static IReadOnlyList<CheckResult> Run(
+        RuleSet rules,
+        IEnumerable<ElementFacts> elements,
+        IReadOnlyList<LevelInfo>? levels = null)
     {
         var all = elements.ToList();
+        var levelList = levels ?? Array.Empty<LevelInfo>();
         var results = new List<CheckResult>();
         foreach (var rule in rules.Rules)
         {
             foreach (var e in all.Where(e => string.Equals(e.Category, rule.Category, StringComparison.OrdinalIgnoreCase)))
             {
-                var (status, message) = Evaluate(rule, e);
+                var (status, message) = rule.Type == RuleType.Level
+                    ? LevelCheck.Evaluate(rule, e, levelList)
+                    : Evaluate(rule, e);
                 results.Add(new CheckResult(rule.Id, rule.Title, e.Id, e.Category, e.Name, e.Level, status, message));
             }
         }

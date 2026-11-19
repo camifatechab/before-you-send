@@ -45,7 +45,7 @@ public class CheckModelCommand : IExternalCommand
         }
 
         var facts = RevitFacts.Collect(doc, rules);
-        var results = Checker.Run(rules, facts);
+        var results = Checker.Run(rules, facts, RevitFacts.CollectLevels(doc));
         var summary = Checker.Summarise(rules, results);
 
         var failing = results
@@ -63,6 +63,12 @@ public class CheckModelCommand : IExternalCommand
             text.AppendLine(s.Total == 0
                 ? "    no elements of this kind in the model"
                 : $"    {s.Pass} pass · {s.Fail} fail · {s.CannotCheck} cannot check");
+
+            // One example per rule, so the numbers can be checked against a real element.
+            var example = results.FirstOrDefault(r => r.RuleId == s.Rule.Id && r.Status == Status.Fail)
+                ?? results.FirstOrDefault(r => r.RuleId == s.Rule.Id && r.Status == Status.CannotCheck);
+            if (example != null)
+                text.AppendLine($"    e.g. {example.ElementName} (id {example.ElementId}): {example.Message}");
         }
 
         var unsupported = rules.Rules

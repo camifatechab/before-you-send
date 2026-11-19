@@ -9,8 +9,13 @@ public enum RuleType
 
     /// <summary>The property must be a number at least as large as <see cref="Rule.Min"/>.</summary>
     Minimum,
+
+    /// <summary>The element must sit on the storey of the level it is assigned to.</summary>
+    Level,
 }
 
+/// <param name="Property">The property a required/minimum rule reads. Empty for level rules.</param>
+/// <param name="Tolerance">Level rules only: how far (mm) an element may sit below its level and still count as on it.</param>
 public sealed record Rule(
     string Id,
     string Title,
@@ -18,7 +23,8 @@ public sealed record Rule(
     RuleType Type,
     string Property,
     double? Min,
-    string? Unit);
+    string? Unit,
+    double Tolerance = 0);
 
 /// <summary>Thrown when rules.json cannot be used. The message is written for the user.</summary>
 public sealed class RulesException(string message) : Exception(message);
@@ -26,6 +32,9 @@ public sealed class RulesException(string message) : Exception(message);
 /// <summary>The list of rules, read from rules.json.</summary>
 public sealed class RuleSet
 {
+    /// <summary>Used when a level rule gives no tolerance: floors and walls often start a little below their level.</summary>
+    public const double DefaultLevelTolerance = 300;
+
     public IReadOnlyList<Rule> Rules { get; }
 
     private RuleSet(IReadOnlyList<Rule> rules) => Rules = rules;
@@ -96,17 +105,30 @@ public sealed class RuleSet
         var id = Text("id");
         var title = Text("title");
         var category = Text("category");
-        var property = Text("property");
         var typeText = Text("type");
 
         var type = typeText.ToLowerInvariant() switch
         {
             "required" => RuleType.Required,
             "minimum" => RuleType.Minimum,
+            "level" => RuleType.Level,
             _ => throw new RulesException(
-                $"Rule \"{id}\": unknown type \"{typeText}\". Use \"required\" or \"minimum\"."),
+                $"Rule \"{id}\": unknown type \"{typeText}\". Use \"required\", \"minimum\" or \"level\"."),
         };
 
+        if (type == RuleType.Level)
+        {
+            var tolerance = DefaultLevelTolerance;
+            if (item.TryGetProperty("tolerance", out var t))
+            {
+                if (t.ValueKind != JsonValueKind.Number || t.GetDouble() < 0)
+                    throw new RulesException($"Rule \"{id}\": \"tolerance\" must be a number of millimetres, 0 or more.");
+                tolerance = t.GetDouble();
+            }
+            return new Rule(id, title, category, type, "", null, "mm", tolerance);
+        }
+
+        var property = Text("property");
         double? min = null;
         string? unit = null;
         if (type == RuleType.Minimum)
