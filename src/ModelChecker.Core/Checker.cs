@@ -5,6 +5,10 @@ namespace ModelChecker.Core;
 public enum Status
 {
     Pass,
+
+    /// <summary>Not clearly wrong, but worth a look (shown as "check").</summary>
+    Warning,
+
     Fail,
 
     /// <summary>The element does not carry the information the rule needs.</summary>
@@ -21,9 +25,9 @@ public sealed record CheckResult(
     Status Status,
     string Message);
 
-public sealed record RuleSummary(Rule Rule, int Pass, int Fail, int CannotCheck)
+public sealed record RuleSummary(Rule Rule, int Pass, int Warning, int Fail, int CannotCheck)
 {
-    public int Total => Pass + Fail + CannotCheck;
+    public int Total => Pass + Warning + Fail + CannotCheck;
 }
 
 /// <summary>Runs every rule on every element of the rule's category.</summary>
@@ -41,6 +45,9 @@ public static class Checker
         {
             foreach (var e in all.Where(e => string.Equals(e.Category, rule.Category, StringComparison.OrdinalIgnoreCase)))
             {
+                if (rule.Type == RuleType.Level && e.IsPartOfLargerElement)
+                    continue;
+
                 var (status, message) = rule.Type == RuleType.Level
                     ? LevelCheck.Evaluate(rule, e, levelList)
                     : Evaluate(rule, e);
@@ -58,6 +65,7 @@ public static class Checker
             var mine = list.Where(x => x.RuleId == r.Id).ToList();
             return new RuleSummary(r,
                 mine.Count(x => x.Status == Status.Pass),
+                mine.Count(x => x.Status == Status.Warning),
                 mine.Count(x => x.Status == Status.Fail),
                 mine.Count(x => x.Status == Status.CannotCheck));
         }).ToList();

@@ -2,56 +2,119 @@ using System.Globalization;
 
 namespace ModelChecker.Core;
 
+/// <summary>One storey of the building: from its own level up to the next storey's level.</summary>
+/// <param name="Name">The storey's level name; merged levels are listed with it, e.g. "L3 / Green Roof Hardscape".</param>
+/// <param name="Bottom">Height (mm) where the storey starts. The lowest storey reaches down without limit.</param>
+/// <param name="Top">Height (mm) where the next storey starts; infinity for the top storey.</param>
+public sealed record Storey(string Name, double Bottom, double Top, IReadOnlyList<string> LevelNames);
+
 /// <summary>
-/// The right-level check: does an element physically sit on the storey of the level it is assigned to?
+/// The right-level check: does an element really belong to the storey of the level it is assigned to?
 ///
-/// 1. Work out which storey the element's bottom (base) is on: the highest storey level at or below
-///    the base, allowing the rule's tolerance (elements often start a little below their level).
-/// 2. Work out which storey the assigned level belongs to (a reference level such as "Top of slab"
-///    belongs to the storey below it).
-/// 3. Same storey = pass, different storey = fail, missing information = cannot check.
+/// 1. Storeys are built from the levels marked "Building Story". A level closer than the minimum
+///    storey height (default 1.5 m) to the storey below is merged into it, so surface or reference
+///    levels (hardscape, top of slab) do not count as separate floors.
+/// 2. The element's "home" storey is the lowest storey that holds at least 1 m of it, or at least
+///    half of its height.
+/// 3. Pass: home storey = assigned storey. Check (warning): the element reaches into its assigned
+///    storey but mostly sits elsewhere. Fail: it does not touch its assigned storey at all.
+/// An element whose base is within the tolerance of its own level always passes.
 /// </summary>
 public static class LevelCheck
 {
+    public const double DefaultMinStoreyHeight = 1500;
+
+    private const double HomeMinimum = 1000;
+    private const double Epsilon = 0.5;
+
     public static (Status, string) Evaluate(Rule rule, ElementFacts e, IReadOnlyList<LevelInfo> levels)
     {
         if (levels.Count == 0)
             return (Status.CannotCheck, "The model has no levels.");
         if (string.IsNullOrWhiteSpace(e.Level))
             return (Status.CannotCheck, "This element is not assigned to a level.");
-        if (e.BaseElevation is not double baseZ || double.IsNaN(baseZ))
+        if (e.BaseElevation is not double bottom || e.TopElevation is not double top
+            || double.IsNaN(bottom) || double.IsNaN(top) || top < bottom)
             return (Status.CannotCheck, "The position of this element could not be read.");
 
         var assigned = levels.FirstOrDefault(l => l.Name == e.Level);
         if (assigned == null)
             return (Status.CannotCheck, $"The level \"{e.Level}\" was not found in the model.");
 
-        // Sitting on (or just below) its own level is always right, whatever kind of level it is.
-        var fromAssigned = baseZ - assigned.Elevation;
-        if (fromAssigned <= 0.5 && fromAssigned >= -rule.Tolerance)
+        // Standing on (or just below) its own level is always right, whatever kind of level it is.
+        var fromAssigned = bottom - assigned.Elevation;
+        if (fromAssigned <= rule.Tolerance && fromAssigned >= -rule.Tolerance)
             return (Status.Pass, $"On {assigned.Name} as assigned.");
 
-        var storeys = levels.Where(l => l.IsStorey).OrderBy(l => l.Elevation).ToList();
-        if (storeys.Count == 0)
-            storeys = levels.OrderBy(l => l.Elevation).ToList();
+        var storeys = BuildStoreys(levels, rule.MinStoreyHeight);
+        var assignedStorey = StoreyContaining(storeys, assigned.Elevation);
+        var home = HomeStorey(storeys, bottom, top);
 
-        var assignedStorey = StoreyAt(storeys, assigned.Elevation, 0.5);
-        var actualStorey = StoreyAt(storeys, baseZ, rule.Tolerance);
+        if (home == assignedStorey)
+            return (Status.Pass, $"On {assignedStorey.Name} as assigned.");
 
-        if (actualStorey.Name == assignedStorey.Name)
-            return (Status.Pass, $"On {Describe(assignedStorey, assigned)} as assigned.");
+        var height = top - bottom;
+        var inAssigned = Overlap(assignedStorey, bottom, top);
+        var where = $"base {Metres(fromAssigned)} {(fromAssigned >= 0 ? "above" : "below")} {assigned.Name}";
 
-        var offset = baseZ - assigned.Elevation;
-        return (Status.Fail,
-            $"Assigned to {assigned.Name}, but its base is {Metres(offset)} {(offset >= 0 ? "above" : "below")} it, on {actualStorey.Name}.");
+        if (height > Epsilon && inAssigned > Epsilon)
+            return (Status.Warning,
+                $"Assigned to {assigned.Name}, but most of it is on {home.Name} " +
+                $"(only {Metres(inAssigned)} of {Metres(height)} is on {assignedStorey.Name}; {where}).");
+
+        return (Status.Fail, $"Assigned to {assigned.Name}, but it is entirely on {home.Name} ({where}).");
     }
 
-    /// <summary>The highest storey at or below a height (plus tolerance); the lowest storey if it is below them all.</summary>
-    private static LevelInfo StoreyAt(List<LevelInfo> storeys, double z, double tolerance) =>
-        storeys.LastOrDefault(s => s.Elevation <= z + tolerance) ?? storeys[0];
+    /// <summary>Turns the levels into storeys, merging levels that are too close to the storey below.</summary>
+    public static List<Storey> BuildStoreys(IReadOnlyList<LevelInfo> levels, double minStoreyHeight = DefaultMinStoreyHeight)
+    {
+        var candidates = levels.Where(l => l.IsStorey).OrderBy(l => l.Elevation).ToList();
+        if (candidates.Count == 0)
+            candidates = levels.OrderBy(l => l.Elevation).ToList();
 
-    private static string Describe(LevelInfo storey, LevelInfo assigned) =>
-        storey.Name == assigned.Name ? storey.Name : $"{storey.Name} (via {assigned.Name})";
+        var groups = new List<List<LevelInfo>>();
+        foreach (var level in candidates)
+        {
+            if (groups.Count > 0 && level.Elevation - groups[^1][0].Elevation < minStoreyHeight)
+                groups[^1].Add(level);
+            else
+                groups.Add(new List<LevelInfo> { level });
+        }
+
+        var storeys = new List<Storey>();
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var names = groups[i].Select(l => l.Name).ToList();
+            storeys.Add(new Storey(
+                string.Join(" / ", names),
+                i == 0 ? double.NegativeInfinity : groups[i][0].Elevation,
+                i == groups.Count - 1 ? double.PositiveInfinity : groups[i + 1][0].Elevation,
+                names));
+        }
+        return storeys;
+    }
+
+    /// <summary>The storey a height belongs to (a non-storey level belongs to the storey it is in).</summary>
+    private static Storey StoreyContaining(List<Storey> storeys, double z) =>
+        storeys.LastOrDefault(s => s.Bottom <= z + Epsilon) ?? storeys[0];
+
+    private static Storey HomeStorey(List<Storey> storeys, double bottom, double top)
+    {
+        var height = top - bottom;
+        if (height <= Epsilon)
+            return StoreyContaining(storeys, bottom);
+
+        return storeys.FirstOrDefault(s =>
+            {
+                var o = Overlap(s, bottom, top);
+                return o >= HomeMinimum || o >= height / 2;
+            })
+            // Very tall elements spread thinly over many storeys: take the one holding most of it.
+            ?? storeys.OrderByDescending(s => Overlap(s, bottom, top)).First();
+    }
+
+    private static double Overlap(Storey s, double bottom, double top) =>
+        Math.Max(0, Math.Min(top, s.Top) - Math.Max(bottom, s.Bottom));
 
     private static string Metres(double mm) =>
         (Math.Abs(mm) / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " m";

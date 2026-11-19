@@ -16,13 +16,20 @@ namespace ModelChecker.Core;
 /// Height (mm) of the element's bottom, measured the same way as <see cref="LevelInfo.Elevation"/>.
 /// Null when the element has no position the checker can read.
 /// </param>
+/// <param name="TopElevation">Height (mm) of the element's top, on the same scale.</param>
+/// <param name="IsPartOfLargerElement">
+/// True for pieces of a composed element (for example one wall inside a stacked wall). The level check
+/// skips them so the element is not counted twice.
+/// </param>
 public sealed record ElementFacts(
     long Id,
     string Category,
     string Name,
     string? Level,
     IReadOnlyDictionary<string, object?> Values,
-    double? BaseElevation = null);
+    double? BaseElevation = null,
+    double? TopElevation = null,
+    bool IsPartOfLargerElement = false);
 
 /// <summary>One level of the model.</summary>
 /// <param name="Elevation">Height in millimetres.</param>

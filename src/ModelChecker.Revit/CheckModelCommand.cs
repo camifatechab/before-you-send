@@ -45,8 +45,10 @@ public class CheckModelCommand : IExternalCommand
         }
 
         var facts = RevitFacts.Collect(doc, rules);
-        var results = Checker.Run(rules, facts, RevitFacts.CollectLevels(doc));
+        var levels = RevitFacts.CollectLevels(doc);
+        var results = Checker.Run(rules, facts, levels);
         var summary = Checker.Summarise(rules, results);
+        var reportNote = SaveReport(doc, rules, results, facts, levels);
 
         var failing = results
             .Where(r => r.Status == Status.Fail)
@@ -62,10 +64,11 @@ public class CheckModelCommand : IExternalCommand
             text.AppendLine(s.Rule.Title);
             text.AppendLine(s.Total == 0
                 ? "    no elements of this kind in the model"
-                : $"    {s.Pass} pass · {s.Fail} fail · {s.CannotCheck} cannot check");
+                : $"    {s.Pass} pass · {s.Warning} check · {s.Fail} fail · {s.CannotCheck} cannot check");
 
             // One example per rule, so the numbers can be checked against a real element.
             var example = results.FirstOrDefault(r => r.RuleId == s.Rule.Id && r.Status == Status.Fail)
+                ?? results.FirstOrDefault(r => r.RuleId == s.Rule.Id && r.Status == Status.Warning)
                 ?? results.FirstOrDefault(r => r.RuleId == s.Rule.Id && r.Status == Status.CannotCheck);
             if (example != null)
                 text.AppendLine($"    e.g. {example.ElementName} (id {example.ElementId}): {example.Message}");
@@ -85,10 +88,41 @@ public class CheckModelCommand : IExternalCommand
                 ? "No problems found."
                 : $"{failing.Count} element{(failing.Count == 1 ? "" : "s")} failed at least one rule.",
             MainContent = text.ToString().TrimEnd(),
-            FooterText = failing.Count == 0 ? "" : "The failing elements are now selected in the model.",
+            FooterText = (failing.Count == 0 ? "" : "The failing elements are now selected in the model.\n") + reportNote,
         };
         dialog.Show();
 
         return Result.Succeeded;
+    }
+
+    /// <summary>
+    /// Saves the full results and the level list as CSV files in Documents\Before You Send.
+    /// Returns a line for the dialog saying where they are (or why they could not be saved).
+    /// </summary>
+    private static string SaveReport(Document doc, RuleSet rules, IReadOnlyList<CheckResult> results,
+        IReadOnlyList<ElementFacts> facts, IReadOnlyList<LevelInfo> levels)
+    {
+        try
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Before You Send");
+            Directory.CreateDirectory(folder);
+
+            var model = string.Concat(doc.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+            var stamp = DateTime.Now.ToString("yyyy-MM-dd HHmm");
+            var resultsPath = Path.Combine(folder, $"{model} {stamp} results.csv");
+            var levelsPath = Path.Combine(folder, $"{model} {stamp} levels.csv");
+
+            var minStorey = rules.Rules.FirstOrDefault(r => r.Type == RuleType.Level)?.MinStoreyHeight
+                ?? LevelCheck.DefaultMinStoreyHeight;
+            var excelFriendly = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+            File.WriteAllText(resultsPath, CsvReport.Results(results, facts, levels), excelFriendly);
+            File.WriteAllText(levelsPath, CsvReport.Levels(levels, minStorey), excelFriendly);
+
+            return $"Report saved: {resultsPath}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "The CSV report could not be saved: " + ex.Message;
+        }
     }
 }

@@ -64,13 +64,16 @@ public static class RevitFacts
                         values[name] = Read(parameter);
                 }
 
+                var (bottom, top) = needsPosition ? Extent(element) : (null, null);
                 facts.Add(new ElementFacts(
                     element.Id.Value,
                     group.Key,
                     DisplayName(element, type),
                     LevelName(doc, element),
                     values,
-                    needsPosition ? BaseElevation(doc, element) : null));
+                    bottom,
+                    top,
+                    element is Wall { IsStackedWallMember: true }));
             }
         }
 
@@ -89,37 +92,14 @@ public static class RevitFacts
             .ToList();
 
     /// <summary>
-    /// Offsets that place an element above or below its level, in the order they are tried.
-    /// Walls use their base offset; doors and windows their sill height; floors their height offset.
+    /// The element's bottom and top in millimetres, from its 3D bounding box. The box follows the real
+    /// geometry (walls attached to a roof, edited profiles), and its heights are measured from Revit's
+    /// internal origin, the same as Level.ProjectElevation.
     /// </summary>
-    private static readonly BuiltInParameter[] OffsetParameters =
+    private static (double? Bottom, double? Top) Extent(Element element)
     {
-        BuiltInParameter.WALL_BASE_OFFSET,
-        BuiltInParameter.INSTANCE_SILL_HEIGHT_PARAM,
-        BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM,
-        BuiltInParameter.INSTANCE_ELEVATION_PARAM,
-        BuiltInParameter.INSTANCE_FREE_HOST_OFFSET_PARAM,
-    };
-
-    /// <summary>
-    /// Where the element's bottom is, in millimetres, on the same scale as the level heights.
-    /// Preferred: assigned level height + the element's own offset (both from Revit's data, so they always
-    /// agree). Fallback: the bottom of the element's 3D bounding box.
-    /// </summary>
-    private static double? BaseElevation(Document doc, Element element)
-    {
-        if (doc.GetElement(element.LevelId) is not Level level)
-            return null;
-
-        foreach (var bip in OffsetParameters)
-        {
-            var p = element.get_Parameter(bip);
-            if (p is { HasValue: true, StorageType: StorageType.Double })
-                return ToMm(level.ProjectElevation + p.AsDouble());
-        }
-
         var box = element.get_BoundingBox(null);
-        return box == null ? null : ToMm(box.Min.Z);
+        return box == null ? (null, null) : (ToMm(box.Min.Z), ToMm(box.Max.Z));
     }
 
     private static double ToMm(double feet) => UnitUtils.ConvertFromInternalUnits(feet, UnitTypeId.Millimeters);

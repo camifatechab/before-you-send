@@ -6,14 +6,16 @@
       "title": "Walls are on the right level",
       "category": "Walls",
       "type": "level",
-      "tolerance": 300
+      "tolerance": 300,
+      "minStoreyHeight": 1500
     },
     {
       "id": "doors-right-level",
       "title": "Doors are on the right level",
       "category": "Doors",
       "type": "level",
-      "tolerance": 300
+      "tolerance": 300,
+      "minStoreyHeight": 1500
     },
     {
       "id": "wall-fire-rating",

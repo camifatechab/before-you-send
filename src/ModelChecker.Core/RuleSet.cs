@@ -15,7 +15,8 @@ public enum RuleType
 }
 
 /// <param name="Property">The property a required/minimum rule reads. Empty for level rules.</param>
-/// <param name="Tolerance">Level rules only: how far (mm) an element may sit below its level and still count as on it.</param>
+/// <param name="Tolerance">Level rules only: how far (mm) an element's base may be from its own level and still count as on it.</param>
+/// <param name="MinStoreyHeight">Level rules only: levels closer than this (mm) to the storey below are merged into it.</param>
 public sealed record Rule(
     string Id,
     string Title,
@@ -24,7 +25,8 @@ public sealed record Rule(
     string Property,
     double? Min,
     string? Unit,
-    double Tolerance = 0);
+    double Tolerance = 0,
+    double MinStoreyHeight = LevelCheck.DefaultMinStoreyHeight);
 
 /// <summary>Thrown when rules.json cannot be used. The message is written for the user.</summary>
 public sealed class RulesException(string message) : Exception(message);
@@ -125,7 +127,15 @@ public sealed class RuleSet
                     throw new RulesException($"Rule \"{id}\": \"tolerance\" must be a number of millimetres, 0 or more.");
                 tolerance = t.GetDouble();
             }
-            return new Rule(id, title, category, type, "", null, "mm", tolerance);
+
+            var minStorey = LevelCheck.DefaultMinStoreyHeight;
+            if (item.TryGetProperty("minStoreyHeight", out var h))
+            {
+                if (h.ValueKind != JsonValueKind.Number || h.GetDouble() < 0)
+                    throw new RulesException($"Rule \"{id}\": \"minStoreyHeight\" must be a number of millimetres, 0 or more.");
+                minStorey = h.GetDouble();
+            }
+            return new Rule(id, title, category, type, "", null, "mm", tolerance, minStorey);
         }
 
         var property = Text("property");
