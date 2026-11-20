@@ -17,6 +17,11 @@ public enum RuleType
 /// <param name="Property">The property a required/minimum rule reads. Empty for level rules.</param>
 /// <param name="Tolerance">Level rules only: how far (mm) an element's base may be from its own level and still count as on it.</param>
 /// <param name="MinStoreyHeight">Level rules only: levels closer than this (mm) to the storey below are merged into it.</param>
+/// <param name="IgnoreLevels">
+/// Level rules only: levels whose name contains any of these words (for example "Parapet") are not
+/// treated as floors, even if Revit marks them as a building storey. The user decides, because level
+/// names differ from project to project.
+/// </param>
 public sealed record Rule(
     string Id,
     string Title,
@@ -26,7 +31,8 @@ public sealed record Rule(
     double? Min,
     string? Unit,
     double Tolerance = 0,
-    double MinStoreyHeight = LevelCheck.DefaultMinStoreyHeight);
+    double MinStoreyHeight = LevelCheck.DefaultMinStoreyHeight,
+    IReadOnlyList<string>? IgnoreLevels = null);
 
 /// <summary>Thrown when rules.json cannot be used. The message is written for the user.</summary>
 public sealed class RulesException(string message) : Exception(message);
@@ -135,7 +141,15 @@ public sealed class RuleSet
                     throw new RulesException($"Rule \"{id}\": \"minStoreyHeight\" must be a number of millimetres, 0 or more.");
                 minStorey = h.GetDouble();
             }
-            return new Rule(id, title, category, type, "", null, "mm", tolerance, minStorey);
+            var ignore = new List<string>();
+            if (item.TryGetProperty("ignoreLevels", out var ig))
+            {
+                if (ig.ValueKind != JsonValueKind.Array
+                    || ig.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(x.GetString())))
+                    throw new RulesException($"Rule \"{id}\": \"ignoreLevels\" must be a list of words, e.g. [\"Parapet\"].");
+                ignore.AddRange(ig.EnumerateArray().Select(x => x.GetString()!.Trim()));
+            }
+            return new Rule(id, title, category, type, "", null, "mm", tolerance, minStorey, ignore);
         }
 
         var property = Text("property");

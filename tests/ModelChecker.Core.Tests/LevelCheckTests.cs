@@ -68,6 +68,60 @@ public class LevelCheckTests
         Assert.Equal(Status.Fail, Check("L1", 2800, 4100, levels).Status); // entirely on the mezzanine
     }
 
+    // ---------- hanging from its own level ----------
+
+    [Fact]
+    public void A_soffit_hanging_from_its_level_passes()
+    {
+        var (status, message) = Check("L2", 3650, 4200); // 0.55 m beam wrap under L2
+        Assert.Equal(Status.Pass, status);
+        Assert.Contains("Hangs", message);
+    }
+
+    [Fact]
+    public void A_full_storey_wall_hanging_from_the_level_above_still_fails()
+    {
+        var (status, message) = Check("L2", 0, 4200); // a whole L1 wall assigned to L2
+        Assert.Equal(Status.Fail, status);
+        Assert.Contains("entirely on L1", message);
+    }
+
+    [Fact]
+    public void Hanging_only_counts_when_the_top_is_at_its_own_level()
+    {
+        Assert.Equal(Status.Fail, Check("L3", 3650, 4200).Status); // top at L2, but assigned to L3
+    }
+
+    // ---------- ignored levels ----------
+
+    [Fact]
+    public void Ignored_levels_are_not_floors()
+    {
+        var levels = new[]
+        {
+            new LevelInfo("L5", 13868), new LevelInfo("Block 43 - Parapet", 15596),
+            new LevelInfo("R1", 16053), new LevelInfo("R2", 17932),
+        };
+        var ignoring = Rule with { IgnoreLevels = new[] { "parapet" } };
+        var bulkhead = new ElementFacts(1, "Walls", "W", "L5", new Dictionary<string, object?>(), 16002, 16307);
+
+        // Without the setting the parapet level starts a false storey and the bulkhead looks misplaced.
+        Assert.NotEqual(Status.Pass, LevelCheck.Evaluate(Rule, bulkhead, levels).Item1);
+        Assert.Equal(new[] { "L5", "R1", "R2" }, LevelCheck.BuildStoreys(LevelCheck.ApplyIgnore(levels, ignoring.IgnoreLevels)).Select(s => s.Name));
+
+        var wallOnR1 = new ElementFacts(2, "Walls", "W", "R1", new Dictionary<string, object?>(), 16053, 17900);
+        Assert.Equal(Status.Pass, LevelCheck.Evaluate(ignoring, wallOnR1, levels).Item1);
+    }
+
+    [Fact]
+    public void Ignore_levels_must_be_a_list_of_words()
+    {
+        var rules = RuleSet.Load("""{ "rules": [ { "id": "a", "title": "A", "category": "Walls", "type": "level", "ignoreLevels": ["Parapet", "T.O."] } ] }""");
+        Assert.Equal(new[] { "Parapet", "T.O." }, rules.Rules[0].IgnoreLevels);
+        Assert.Throws<RulesException>(() => RuleSet.Load(
+            """{ "rules": [ { "id": "a", "title": "A", "category": "Walls", "type": "level", "ignoreLevels": "Parapet" } ] }"""));
+    }
+
     // ---------- check (warning) ----------
 
     [Fact]

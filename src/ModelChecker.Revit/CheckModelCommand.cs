@@ -112,11 +112,11 @@ public class CheckModelCommand : IExternalCommand
             var resultsPath = Path.Combine(folder, $"{model} {stamp} results.csv");
             var levelsPath = Path.Combine(folder, $"{model} {stamp} levels.csv");
 
-            var minStorey = rules.Rules.FirstOrDefault(r => r.Type == RuleType.Level)?.MinStoreyHeight
-                ?? LevelCheck.DefaultMinStoreyHeight;
+            var levelRule = rules.Rules.FirstOrDefault(r => r.Type == RuleType.Level);
+            var minStorey = levelRule?.MinStoreyHeight ?? LevelCheck.DefaultMinStoreyHeight;
             var excelFriendly = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
             File.WriteAllText(resultsPath, CsvReport.Results(results, facts, levels), excelFriendly);
-            File.WriteAllText(levelsPath, CsvReport.Levels(levels, minStorey), excelFriendly);
+            File.WriteAllText(levelsPath, CsvReport.Levels(levels, minStorey, levelRule?.IgnoreLevels), excelFriendly);
 
             return $"Report saved: {resultsPath}";
         }

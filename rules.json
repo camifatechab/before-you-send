@@ -7,7 +7,8 @@
       "category": "Walls",
       "type": "level",
       "tolerance": 300,
-      "minStoreyHeight": 1500
+      "minStoreyHeight": 1500,
+      "ignoreLevels": ["Parapet"]
     },
     {
       "id": "doors-right-level",
@@ -15,7 +16,8 @@
       "category": "Doors",
       "type": "level",
       "tolerance": 300,
-      "minStoreyHeight": 1500
+      "minStoreyHeight": 1500,
+      "ignoreLevels": ["Parapet"]
     },
     {
       "id": "wall-fire-rating",

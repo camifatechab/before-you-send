@@ -32,8 +32,10 @@ public static class CsvReport
         return csv.ToString();
     }
 
-    public static string Levels(IReadOnlyList<LevelInfo> levels, double minStoreyHeight = LevelCheck.DefaultMinStoreyHeight)
+    public static string Levels(IReadOnlyList<LevelInfo> levels, double minStoreyHeight = LevelCheck.DefaultMinStoreyHeight,
+        IReadOnlyList<string>? ignoreLevels = null)
     {
+        levels = LevelCheck.ApplyIgnore(levels, ignoreLevels);
         var storeys = LevelCheck.BuildStoreys(levels, minStoreyHeight);
         var csv = new StringBuilder();
         Row(csv, "Level", "Height (mm)", "Building story", "Counted as storey");

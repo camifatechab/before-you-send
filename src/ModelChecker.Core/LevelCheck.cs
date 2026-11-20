@@ -6,7 +6,8 @@ namespace ModelChecker.Core;
 /// <param name="Name">The storey's level name; merged levels are listed with it, e.g. "L3 / Green Roof Hardscape".</param>
 /// <param name="Bottom">Height (mm) where the storey starts. The lowest storey reaches down without limit.</param>
 /// <param name="Top">Height (mm) where the next storey starts; infinity for the top storey.</param>
-public sealed record Storey(string Name, double Bottom, double Top, IReadOnlyList<string> LevelNames);
+/// <param name="Start">Height (mm) of the storey's own level (also for the lowest storey).</param>
+public sealed record Storey(string Name, double Bottom, double Top, IReadOnlyList<string> LevelNames, double Start);
 
 /// <summary>
 /// The right-level check: does an element really belong to the storey of the level it is assigned to?
@@ -19,18 +20,23 @@ public sealed record Storey(string Name, double Bottom, double Top, IReadOnlyLis
 /// 3. Pass: home storey = assigned storey. Check (warning): the element reaches into its assigned
 ///    storey but mostly sits elsewhere. Fail: it does not touch its assigned storey at all.
 /// An element whose base is within the tolerance of its own level always passes.
+/// An element that hangs from its own level (top at the level, like a soffit or bulkhead) passes when
+/// it is shorter than 3/4 of the storey below; a taller one is judged like any other element.
+/// Levels named in the rule's "ignoreLevels" (for example parapets) are never treated as storeys.
 /// </summary>
 public static class LevelCheck
 {
     public const double DefaultMinStoreyHeight = 1500;
 
     private const double HomeMinimum = 1000;
+    private const double HangingShare = 0.75;
     private const double Epsilon = 0.5;
 
     public static (Status, string) Evaluate(Rule rule, ElementFacts e, IReadOnlyList<LevelInfo> levels)
     {
         if (levels.Count == 0)
             return (Status.CannotCheck, "The model has no levels.");
+        levels = ApplyIgnore(levels, rule.IgnoreLevels);
         if (string.IsNullOrWhiteSpace(e.Level))
             return (Status.CannotCheck, "This element is not assigned to a level.");
         if (e.BaseElevation is not double bottom || e.TopElevation is not double top
@@ -54,6 +60,18 @@ public static class LevelCheck
             return (Status.Pass, $"On {assignedStorey.Name} as assigned.");
 
         var height = top - bottom;
+
+        // Hanging from its own level (top at the level, body below it), like a soffit or beam wrap.
+        var topFromAssigned = top - assigned.Elevation;
+        if (Math.Abs(topFromAssigned) <= rule.Tolerance && fromAssigned < 0)
+        {
+            var below = StoreyContaining(storeys, assigned.Elevation - 1);
+            var belowHeight = Math.Min(below.Top, assigned.Elevation) - below.Start;
+            if (belowHeight <= Epsilon || height < HangingShare * belowHeight)
+                return (Status.Pass, $"Hangs {Metres(height)} down from {assigned.Name}, like a soffit or bulkhead.");
+            // Taller than a soffit: judged like any other element below.
+        }
+
         var inAssigned = Overlap(assignedStorey, bottom, top);
         var where = $"base {Metres(fromAssigned)} {(fromAssigned >= 0 ? "above" : "below")} {assigned.Name}";
 
@@ -63,6 +81,16 @@ public static class LevelCheck
                 $"(only {Metres(inAssigned)} of {Metres(height)} is on {assignedStorey.Name}; {where}).");
 
         return (Status.Fail, $"Assigned to {assigned.Name}, but it is entirely on {home.Name} ({where}).");
+    }
+
+    /// <summary>Marks levels whose name contains one of the ignore words as "not a storey".</summary>
+    public static IReadOnlyList<LevelInfo> ApplyIgnore(IReadOnlyList<LevelInfo> levels, IReadOnlyList<string>? ignore)
+    {
+        if (ignore == null || ignore.Count == 0)
+            return levels;
+        return levels
+            .Select(l => ignore.Any(w => l.Name.Contains(w, StringComparison.OrdinalIgnoreCase)) ? l with { IsStorey = false } : l)
+            .ToList();
     }
 
     /// <summary>Turns the levels into storeys, merging levels that are too close to the storey below.</summary>
@@ -89,7 +117,8 @@ public static class LevelCheck
                 string.Join(" / ", names),
                 i == 0 ? double.NegativeInfinity : groups[i][0].Elevation,
                 i == groups.Count - 1 ? double.PositiveInfinity : groups[i + 1][0].Elevation,
-                names));
+                names,
+                groups[i][0].Elevation));
         }
         return storeys;
     }
