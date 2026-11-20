@@ -85,6 +85,18 @@ Run the tests with `dotnet test tests\ModelChecker.Core.Tests`.
 
 To change a limit, edit `rules.json` in the installed plugin folder and click **Check model** again.
 
+### Sample data: the test model
+
+**Before You Send → Test → Build test model** draws a small model in a new, empty project (DefaultMetric template). It has exactly three planted mistakes, so every check has a known right answer:
+
+| Planted mistake | Expected result |
+|---|---|
+| West wall type has no fire rating | Walls have a fire rating: 1 fail |
+| One door is 762 mm wide | Doors are at least 900 mm wide: 1 fail |
+| One wall is assigned to Level 1 but stands on Level 2 | Walls are on the right level: 1 fail |
+
+Everything else passes. The button refuses to run in a project that already has walls, so it never changes real work.
+
 ## 12. AI / Agent Development
 
 *(to do)* Which AI tools were used, what was delegated, what stayed student-directed, and at least one significant AI error with how it was found, verified and corrected.

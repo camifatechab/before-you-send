@@ -3,7 +3,7 @@ using Autodesk.Revit.UI;
 
 namespace ModelChecker.Revit;
 
-/// <summary>Runs when Revit starts: adds the "Before You Send" tab and its button.</summary>
+/// <summary>Runs when Revit starts: adds the "Before You Send" tab with its Check and Test buttons.</summary>
 public class App : IExternalApplication
 {
     public const string TabName = "Before You Send";
@@ -22,6 +22,17 @@ public class App : IExternalApplication
             ToolTip = "Checks the open model before you send it, and selects the elements that need fixing.",
         };
         panel.AddItem(button);
+
+        // Kept in its own panel so it is not mistaken for part of the normal check.
+        var testPanel = application.CreateRibbonPanel(TabName, "Test");
+        testPanel.AddItem(new PushButtonData(
+            "BuildTestModel",
+            "Build test\nmodel",
+            Assembly.GetExecutingAssembly().Location,
+            typeof(BuildTestModelCommand).FullName)
+        {
+            ToolTip = "In a new, empty project: builds a small model with three planted mistakes, to try Check model on.",
+        });
 
         return Result.Succeeded;
     }
