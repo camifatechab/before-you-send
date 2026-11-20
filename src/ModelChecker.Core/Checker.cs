@@ -6,7 +6,7 @@ public enum Status
 {
     Pass,
 
-    /// <summary>Not clearly wrong, but worth a look (shown as "check").</summary>
+    /// <summary>Not clearly wrong, but worth a look (shown as "to review").</summary>
     Warning,
 
     Fail,

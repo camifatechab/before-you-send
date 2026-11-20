@@ -4,12 +4,12 @@ A Revit 2026 plugin that checks a model for missing or wrong information before 
 
 The code projects keep their working name `ModelChecker`; users only see "Before You Send".
 
-> Status: proof-of-concept in progress for the Technical Design Review (26 Nov 2026).
+> Status: proof-of-concept for the Technical Design Review (3 Dec 2026).
 > Sections marked *(to do)* are filled in as the project develops.
 
 ## 2. Project Overview
 
-Given an open Revit model and a rules file, the plugin compares each wall, door and room with the rules, including whether it sits on the storey of its assigned level, and produces a pass / check / fail / cannot-check result per element, a selection of the failing elements and a CSV report.
+Given an open Revit model and a rules file, the plugin compares each wall, door and room with the rules, including whether it sits on the storey of its assigned level, and produces a pass / to review / fail / cannot-check result per element, a selection of the failing elements and a CSV report.
 
 ## 3. Problem / Context
 
@@ -28,7 +28,7 @@ Architecture students and designers who share Revit models with tutors, teammate
 
 1. Read and validate `rules.json`.
 2. Collect the needed properties from the model (walls, doors, rooms).
-3. Run each rule on each element of its category: **pass**, **check** (worth a look, not clearly wrong), **fail**, or **cannot check** (the element does not carry the needed information).
+3. Run each rule on each element of its category: **pass**, **to review** (worth a look, not clearly wrong), **fail**, or **cannot check** (the element does not carry the needed information).
 
 The right-level check groups levels into storeys (levels marked Building Story; levels closer than 1.5 m to the storey below are merged; levels named in `ignoreLevels`, e.g. parapets, are skipped). It then compares the storey that holds most of the element (bottom to top of its 3D box) with the storey of its assigned level. Elements hanging from their own level, like soffits, pass.
 
@@ -44,7 +44,7 @@ The right-level check groups levels into storeys (levels marked Building Story; 
 
 ## 7. Output
 
-- A summary per rule (pass / check / fail / cannot check) with one example element each.
+- A summary per rule (fail / to review / cannot check / pass, zeros left out) with one example element each.
 - The failing elements selected in the model.
 - Two CSV files in `Documents\Before You Send`: every result (element, level, heights, message) and the level list with the storey each level was grouped into.
 
@@ -105,7 +105,7 @@ Everything else passes. The button refuses to run in a project that already has 
 
 ## 13. Known Limitations
 
-- The right-level check is a rule of thumb with settings (1.5 m storey merge, 300 mm tolerance). Split-level buildings (several blocks with their own levels) and multi-storey walls give "check" results that need a person's judgement. Tested so far on Autodesk's Snowdon Towers sample and the planted test model.
+- The right-level check is a rule of thumb with settings (1.5 m storey merge, 300 mm tolerance). Split-level buildings (several blocks with their own levels) and multi-storey walls give "to review" results that need a person's judgement. Tested so far on Autodesk's Snowdon Towers sample and the planted test model.
 - Data rules check that a value is present, not that it is correct, and apply to every element of a category (no filter yet, e.g. not every wall needs a fire rating). The IDS subset is meant to add this.
 - Checking native Revit parameters approximates, but is not the same as, what an exported IFC file will contain.
 - Only Revit 2026; property names that are not built in depend on the Revit language.

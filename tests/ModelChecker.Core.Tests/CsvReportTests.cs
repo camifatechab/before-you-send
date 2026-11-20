@@ -21,7 +21,7 @@ public class CsvReportTests
 
         Assert.Equal(2, lines.Length);
         Assert.StartsWith("Rule,Status,Message,Element id", lines[0]);
-        Assert.Equal("Doors are on the right level,check,a message,7,Doors,\"36\"\" x 84\"\", Roof\",L2,4200,4580,6713.6,380", lines[1]);
+        Assert.Equal("Doors are on the right level,to review,a message,7,Doors,\"36\"\" x 84\"\", Roof\",L2,4200,4580,6713.6,380", lines[1]);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class CsvReportTests
 
     [Theory]
     [InlineData(Status.Pass, "pass")]
-    [InlineData(Status.Warning, "check")]
+    [InlineData(Status.Warning, "to review")]
     [InlineData(Status.Fail, "fail")]
     [InlineData(Status.CannotCheck, "cannot check")]
     public void Status_words_are_plain(Status status, string text) => Assert.Equal(text, CsvReport.StatusText(status));

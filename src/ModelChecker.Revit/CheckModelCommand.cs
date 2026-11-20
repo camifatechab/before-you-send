@@ -78,7 +78,7 @@ public class CheckModelCommand : IExternalCommand
             text.AppendLine(s.Rule.Title);
             text.AppendLine(s.Total == 0
                 ? "    no elements of this kind in the model"
-                : $"    {s.Pass} pass · {s.Warning} check · {s.Fail} fail · {s.CannotCheck} cannot check");
+                : "    " + Counts(s));
 
             // One example per rule, so the numbers can be checked against a real element.
             var example = results.FirstOrDefault(r => r.RuleId == s.Rule.Id && r.Status == Status.Fail)
@@ -111,6 +111,17 @@ public class CheckModelCommand : IExternalCommand
         return Result.Succeeded;
     }
 
+    /// <summary>Counts for one rule, worst first, leaving out zeros: "2 fail · 1 to review · 67 pass".</summary>
+    private static string Counts(RuleSummary s)
+    {
+        var parts = new List<string>();
+        if (s.Fail > 0) parts.Add($"{s.Fail} fail");
+        if (s.Warning > 0) parts.Add($"{s.Warning} to review");
+        if (s.CannotCheck > 0) parts.Add($"{s.CannotCheck} cannot check");
+        if (s.Pass > 0) parts.Add($"{s.Pass} pass");
+        return string.Join(" · ", parts);
+    }
+
     /// <summary>
     /// The one-line verdict. "No problems found" is only said when everything was checked and passed.
     /// </summary>
@@ -121,7 +132,7 @@ public class CheckModelCommand : IExternalCommand
         if (failing > 0)
             return $"{failing} element{(failing == 1 ? "" : "s")} failed at least one rule.";
         if (toCheck > 0 || unread > 0)
-            return $"No fails, but {toCheck} element{(toCheck == 1 ? "" : "s")} to check and {unread} that could not be checked.";
+            return $"No fails, but {toCheck} element{(toCheck == 1 ? "" : "s")} to review and {unread} that could not be checked.";
         return "No problems found.";
     }
 

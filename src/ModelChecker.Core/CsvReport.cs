@@ -53,7 +53,7 @@ public static class CsvReport
     public static string StatusText(Status s) => s switch
     {
         Status.Pass => "pass",
-        Status.Warning => "check",
+        Status.Warning => "to review",
         Status.Fail => "fail",
         _ => "cannot check",
     };
