@@ -83,13 +83,20 @@ public class LevelCheckTests
     {
         var (status, message) = Check("L2", 0, 4200); // a whole L1 wall assigned to L2
         Assert.Equal(Status.Fail, status);
-        Assert.Contains("entirely on L1", message);
+        Assert.Contains("it starts on L1", message);
     }
 
     [Fact]
     public void Hanging_only_counts_when_the_top_is_at_its_own_level()
     {
         Assert.Equal(Status.Fail, Check("L3", 3650, 4200).Status); // top at L2, but assigned to L3
+    }
+
+    [Fact]
+    public void An_element_on_a_slab_level_just_below_its_floor_passes()
+    {
+        var levels = new[] { new LevelInfo("L1", 0), new LevelInfo("L2 slab", 4050, IsStorey: false), new LevelInfo("L2", 4200) };
+        Assert.Equal(Status.Pass, Check("L2 slab", 4550, 7000, levels).Status); // raised 0.5 m above the slab level, still in L2
     }
 
     // ---------- ignored levels ----------
@@ -129,7 +136,7 @@ public class LevelCheckTests
     {
         var (status, message) = Check("L2", 0, 8400);
         Assert.Equal(Status.Warning, status);
-        Assert.Contains("most of it is on L1", message);
+        Assert.Contains("starts on L1", message);
     }
 
     [Fact]
@@ -145,7 +152,7 @@ public class LevelCheckTests
     {
         var (status, message) = Check("L1", 4200, 8400);
         Assert.Equal(Status.Fail, status);
-        Assert.Contains("entirely on L2", message);
+        Assert.Contains("no part of it is on L1: it starts on L2", message);
         Assert.Contains("4.2 m above L1", message);
     }
 

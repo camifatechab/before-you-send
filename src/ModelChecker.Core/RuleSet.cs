@@ -51,7 +51,16 @@ public sealed class RuleSet
     {
         if (!File.Exists(path))
             throw new RulesException($"The rules file was not found: {path}");
-        return Load(File.ReadAllText(path));
+        string json;
+        try
+        {
+            json = File.ReadAllText(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new RulesException($"The rules file could not be opened (is it open in another program?): {ex.Message}");
+        }
+        return Load(json);
     }
 
     /// <summary>Reads and checks the rules. Every problem becomes a clear RulesException.</summary>

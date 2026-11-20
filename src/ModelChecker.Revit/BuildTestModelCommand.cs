@@ -10,18 +10,38 @@ namespace ModelChecker.Revit;
 /// The "Build test model" button: draws a small, known model in an empty project with exactly three
 /// planted mistakes, so every check has a known right answer (for testing and the live demo).
 ///
-///   8 x 6 m room on Level 1, walls up to Level 2, one room "Studio" 101
+///   8 x 6 m room on the ground level, walls up to the next storey, one room "Studio" 101
 ///   Mistake 1: the west wall's type has no fire rating
 ///   Mistake 2: one door is 762 mm wide (the other is 915 mm)
-///   Mistake 3: an extra wall is assigned to Level 1 but raised to stand on Level 2
+///   Mistake 3: an extra wall is assigned to the ground level but raised to stand on the next storey
+///
+/// After building, it reads the planted values back and says so if the template did not accept one,
+/// instead of promising three mistakes that are not there.
 /// </summary>
 [Transaction(TransactionMode.Manual)]
 public class BuildTestModelCommand : IExternalCommand
 {
     private const string Title = "Build test model";
-    private const double StoreyHeightMm = 4000;
+
+    /// <summary>The upper level must be at least this far (mm) above the ground level to count as the next storey.</summary>
+    private const double MinStoreyMm = 2500;
+
+    private const double NewStoreyMm = 4000;
 
     public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+    {
+        try
+        {
+            return Build(commandData);
+        }
+        catch (Exception ex)
+        {
+            TaskDialog.Show(Title, "The test model could not be built, so nothing was added.\n\n" + ex.Message);
+            return Result.Failed;
+        }
+    }
+
+    private static Result Build(ExternalCommandData commandData)
     {
         var doc = commandData.Application.ActiveUIDocument?.Document;
         if (doc == null || doc.IsFamilyDocument)
@@ -36,57 +56,70 @@ public class BuildTestModelCommand : IExternalCommand
         }
 
         var baseWallType = BaseWallType(doc);
-        var baseDoor = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol))
-            .OfCategory(BuiltInCategory.OST_Doors).Cast<FamilySymbol>().FirstOrDefault();
+        var baseDoor = BaseDoor(doc);
         if (baseWallType == null || baseDoor == null)
         {
-            TaskDialog.Show(Title, "This template has no basic wall type or no door family. Use the DefaultMetric template.");
+            TaskDialog.Show(Title, "This template has no basic wall type or no ordinary door family. Use the DefaultMetric template (Templates → English).");
             return Result.Cancelled;
         }
+
+        Level ground, upper;
+        WallType rated, unrated;
+        FamilySymbol wideDoor, narrowDoor;
 
         using (var t = new Transaction(doc, "Build Before You Send test model"))
         {
             t.Start();
 
-            var (level1, level2) = TwoLevels(doc);
-            var rated = WallTypeNamed(doc, baseWallType, "BYS wall 200 - rated", "60 min");
-            var unrated = WallTypeNamed(doc, baseWallType, "BYS wall 200 - no rating", "");
-            var wideDoor = DoorNamed(doc, baseDoor, "BYS door 915 x 2100", 915);
-            var narrowDoor = DoorNamed(doc, baseDoor, "BYS door 762 x 2100", 762);
+            (ground, upper) = Storeys(doc);
+            rated = WallTypeNamed(doc, baseWallType, "BYS wall 200 - rated", "60 min");
+            unrated = WallTypeNamed(doc, baseWallType, "BYS wall 200 - no rating", "");
+            wideDoor = DoorNamed(doc, baseDoor, "BYS door 915 x 2100", 915);
+            narrowDoor = DoorNamed(doc, baseDoor, "BYS door 762 x 2100", 762);
             doc.Regenerate();
 
-            var wallHeight = level2.ProjectElevation - level1.ProjectElevation;
+            var storeyHeight = upper.ProjectElevation - ground.ProjectElevation;
             Wall Draw(double x1, double y1, double x2, double y2, WallType type) =>
-                Wall.Create(doc, Line.CreateBound(Pt(x1, y1, level1), Pt(x2, y2, level1)), type.Id, level1.Id, wallHeight, 0, false, false);
+                Wall.Create(doc, Line.CreateBound(Pt(x1, y1, ground), Pt(x2, y2, ground)), type.Id, ground.Id, storeyHeight, 0, false, false);
 
             var south = Draw(0, 0, 8000, 0, rated);
             var east = Draw(8000, 0, 8000, 6000, rated);
             Draw(8000, 6000, 0, 6000, rated);
             Draw(0, 6000, 0, 0, unrated);                                   // mistake 1: no fire rating
 
-            // Mistake 3: assigned to Level 1, but its base is raised to Level 2's height.
-            Wall.Create(doc, Line.CreateBound(Pt(2000, 3000, level1), Pt(6000, 3000, level1)), rated.Id, level1.Id,
-                Mm(3000), level2.ProjectElevation - level1.ProjectElevation, false, false);
+            // Mistake 3: assigned to the ground level, but its base is raised to the next storey.
+            Wall.Create(doc, Line.CreateBound(Pt(2000, 3000, ground), Pt(6000, 3000, ground)), rated.Id, ground.Id,
+                Mm(3000), storeyHeight, false, false);
             doc.Regenerate();
 
-            doc.Create.NewFamilyInstance(Pt(2500, 0, level1), wideDoor, south, level1, StructuralType.NonStructural);
-            doc.Create.NewFamilyInstance(Pt(8000, 3500, level1), narrowDoor, east, level1, StructuralType.NonStructural); // mistake 2
+            doc.Create.NewFamilyInstance(Pt(2500, 0, ground), wideDoor, south, ground, StructuralType.NonStructural);
+            doc.Create.NewFamilyInstance(Pt(8000, 3500, ground), narrowDoor, east, ground, StructuralType.NonStructural); // mistake 2
             doc.Regenerate();
 
-            var room = doc.Create.NewRoom(level1, new UV(Mm(4000), Mm(1500)));
+            var room = doc.Create.NewRoom(ground, new UV(Mm(4000), Mm(1500)));
             room.Name = "Studio";
             room.Number = "101";
 
             t.Commit();
         }
 
-        TaskDialog.Show(Title,
-            "Test model built: 5 walls, 2 doors and 1 room on Level 1.\n\n" +
+        // Read the planted values back, so the message only promises what is really in the model.
+        var problems = new List<string>();
+        if (string.IsNullOrWhiteSpace(rated.get_Parameter(BuiltInParameter.FIRE_RATING)?.AsString()))
+            problems.Add("the rated wall type did not accept a fire rating, so all walls will fail that rule");
+        if (Math.Abs(WidthMm(wideDoor) - 915) > 1 || Math.Abs(WidthMm(narrowDoor) - 762) > 1)
+            problems.Add("this door family did not accept new widths, so the door-width result may differ");
+
+        var text =
+            $"Test model built: 5 walls, 2 doors and 1 room on {ground.Name}.\n\n" +
             "Three planted mistakes:\n" +
             "  1. The west wall has no fire rating.\n" +
             "  2. One door is 762 mm wide (minimum 900).\n" +
-            "  3. One wall is assigned to Level 1 but stands on Level 2.\n\n" +
-            "Now click Check model: it should find exactly these three.");
+            $"  3. One wall is assigned to {ground.Name} but stands on {upper.Name}.\n\n" +
+            "Now click Check model: it should find exactly these three.";
+        if (problems.Count > 0)
+            text += "\n\nNote: " + string.Join("; ", problems) + ".";
+        TaskDialog.Show(Title, text);
         return Result.Succeeded;
     }
 
@@ -103,17 +136,33 @@ public class BuildTestModelCommand : IExternalCommand
         return types.FirstOrDefault(w => w.Id == defaultId) ?? types.FirstOrDefault();
     }
 
-    /// <summary>The two lowest levels; creates Level 2 at 4 m if the project has only one level.</summary>
-    private static (Level, Level) TwoLevels(Document doc)
+    /// <summary>An ordinary door that is placed in a wall (not a curtain-wall panel door).</summary>
+    private static FamilySymbol? BaseDoor(Document doc) =>
+        new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).OfCategory(BuiltInCategory.OST_Doors)
+            .Cast<FamilySymbol>()
+            .FirstOrDefault(s => s.Family.FamilyPlacementType == FamilyPlacementType.OneLevelBasedHosted);
+
+    /// <summary>
+    /// The ground level (the building-storey level closest to height 0) and the next level at least
+    /// 2.5 m above it. Levels such as "Site" or "Footing" close to the ground are skipped, so the
+    /// planted level mistake is always on a real storey. Creates the upper level if there is none.
+    /// </summary>
+    private static (Level, Level) Storeys(Document doc)
     {
         var levels = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>()
             .OrderBy(l => l.ProjectElevation).ToList();
-        if (levels.Count >= 2)
-            return (levels[0], levels[1]);
+        var storeys = levels.Where(l => l.get_Parameter(BuiltInParameter.LEVEL_IS_BUILDING_STORY)?.AsInteger() != 0).ToList();
+        if (storeys.Count == 0)
+            storeys = levels;
 
-        var level2 = Level.Create(doc, levels[0].Elevation + Mm(StoreyHeightMm));
-        level2.Name = "Level 2";
-        return (levels[0], level2);
+        var ground = storeys.OrderBy(l => Math.Abs(l.ProjectElevation)).First();
+        var upper = levels.FirstOrDefault(l => l.ProjectElevation - ground.ProjectElevation >= Mm(MinStoreyMm));
+        if (upper == null)
+        {
+            upper = Level.Create(doc, ground.Elevation + Mm(NewStoreyMm));
+            upper.Name = "BYS Level 2";
+        }
+        return (ground, upper);
     }
 
     private static WallType WallTypeNamed(Document doc, WallType from, string name, string fireRating)
@@ -130,11 +179,17 @@ public class BuildTestModelCommand : IExternalCommand
     {
         var symbol = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).OfCategory(BuiltInCategory.OST_Doors)
             .Cast<FamilySymbol>().FirstOrDefault(s => s.Name == name) ?? (FamilySymbol)from.Duplicate(name);
-        var width = symbol.get_Parameter(BuiltInParameter.DOOR_WIDTH) ?? symbol.get_Parameter(BuiltInParameter.FAMILY_WIDTH_PARAM);
+        var width = WidthParameter(symbol);
         if (width is { IsReadOnly: false })
             width.Set(Mm(widthMm));
         if (!symbol.IsActive)
             symbol.Activate();
         return symbol;
     }
+
+    private static Parameter? WidthParameter(FamilySymbol s) =>
+        s.get_Parameter(BuiltInParameter.DOOR_WIDTH) ?? s.get_Parameter(BuiltInParameter.FAMILY_WIDTH_PARAM);
+
+    private static double WidthMm(FamilySymbol s) =>
+        WidthParameter(s) is { } p ? UnitUtils.ConvertFromInternalUnits(p.AsDouble(), UnitTypeId.Millimeters) : 0;
 }

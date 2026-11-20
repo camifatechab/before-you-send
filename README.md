@@ -9,7 +9,7 @@ The code projects keep their working name `ModelChecker`; users only see "Before
 
 ## 2. Project Overview
 
-Given an open Revit model and a rules file, the plugin checks every wall, door and room against the rules and produces a pass / fail / cannot-check result for each element, selects the failing elements in the model, and (planned) exports a CSV report.
+Given an open Revit model and a rules file, the plugin compares each wall, door and room with the rules, including whether it sits on the storey of its assigned level, and produces a pass / check / fail / cannot-check result per element, a selection of the failing elements and a CSV report.
 
 ## 3. Problem / Context
 
@@ -28,23 +28,25 @@ Architecture students and designers who share Revit models with tutors, teammate
 
 1. Read and validate `rules.json`.
 2. Collect the needed properties from the model (walls, doors, rooms).
-3. Run each rule on each element of its category: **pass**, **fail**, or **cannot check** (the element does not carry the needed information).
+3. Run each rule on each element of its category: **pass**, **check** (worth a look, not clearly wrong), **fail**, or **cannot check** (the element does not carry the needed information).
 
-Rules in the MVP:
+The right-level check groups levels into storeys (levels marked Building Story; levels closer than 1.5 m to the storey below are merged; levels named in `ignoreLevels`, e.g. parapets, are skipped). It then compares the storey that holds most of the element (bottom to top of its 3D box) with the storey of its assigned level. Elements hanging from their own level, like soffits, pass.
 
 | Rule | Type | Status |
 |---|---|---|
+| Walls and doors are on the right level | level (geometric) | working |
 | Walls have a fire rating | required | working |
 | Rooms have a name | required | working |
 | Rooms have a number | required | working |
 | Doors are at least 900 mm wide | minimum | working |
-| Every element is on the right floor | geometry | *(to do)* |
+
+**MVP still to build (by the final):** read a small subset of IDS (buildingSMART Information Delivery Specification) as rules: entity (IfcWall, IfcDoor, IfcWindow, IfcSpace, IfcSlab → Revit categories) plus property requirements (must exist, equals, minimum/maximum). Anything outside the subset is reported as "not supported" and skipped, never guessed. A results panel: click a row to zoom to the element, red/yellow colours in the view.
 
 ## 7. Output
 
-- A summary per rule (pass / fail / cannot check).
+- A summary per rule (pass / check / fail / cannot check) with one example element each.
 - The failing elements selected in the model.
-- *(to do)* A results panel: click a row to zoom to the element; failures coloured in the view; CSV export.
+- Two CSV files in `Documents\Before You Send`: every result (element, level, heights, message) and the level list with the storey each level was grouped into.
 
 ## 8. System Architecture
 
@@ -103,10 +105,15 @@ Everything else passes. The button refuses to run in a project that already has 
 
 ## 13. Known Limitations
 
-- Only Revit 2026 is supported.
-- Property names that are not built in are looked up by their visible name, which depends on the Revit language.
-- *(to do)* more after testing on real models.
+- The right-level check is a rule of thumb with settings (1.5 m storey merge, 300 mm tolerance). Split-level buildings (several blocks with their own levels) and multi-storey walls give "check" results that need a person's judgement. Tested so far on Autodesk's Snowdon Towers sample and the planted test model.
+- Data rules check that a value is present, not that it is correct, and apply to every element of a category (no filter yet, e.g. not every wall needs a fire rating). The IDS subset is meant to add this.
+- Checking native Revit parameters approximates, but is not the same as, what an exported IFC file will contain.
+- Only Revit 2026; property names that are not built in depend on the Revit language.
+- Walls, doors and rooms only; linked models are not checked; phases and design options are not filtered.
 
 ## 14. Future Development
 
-*(to do)* Naming-convention rules, a rule editor, BCF issue export, IDS import, checking IFC files from any software, an AutoCAD version for layer standards.
+- Export the IFC file and validate it against the full IDS, mapping each failure back to its Revit element.
+- Naming-convention rules, a rule editor in Revit, BCF issue export.
+- Per-block storeys for split-level sites.
+- An AutoCAD version for layer standards.

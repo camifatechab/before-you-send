@@ -18,6 +18,20 @@ public class CheckModelCommand : IExternalCommand
 
     public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
     {
+        try
+        {
+            return Run(commandData);
+        }
+        catch (Exception ex)
+        {
+            // Never show Revit's raw error window: say what happened in plain words. The check only reads the model.
+            TaskDialog.Show(Title, "Something went wrong while checking, so the check stopped. Your model was not changed.\n\n" + ex.Message);
+            return Result.Failed;
+        }
+    }
+
+    private static Result Run(ExternalCommandData commandData)
+    {
         var uidoc = commandData.Application.ActiveUIDocument;
         if (uidoc == null)
         {
@@ -82,17 +96,33 @@ public class CheckModelCommand : IExternalCommand
         if (unsupported.Count > 0)
             text.AppendLine().AppendLine("Not checked (category not supported yet): " + string.Join(", ", unsupported));
 
+        var checkedCount = summary.Sum(s => s.Total);
+        var toCheck = results.Where(r => r.Status == Status.Warning).Select(r => r.ElementId).Distinct().Count();
+        var unread = results.Where(r => r.Status == Status.CannotCheck).Select(r => r.ElementId).Distinct().Count();
+
         var dialog = new TaskDialog(Title)
         {
-            MainInstruction = failing.Count == 0
-                ? "No problems found."
-                : $"{failing.Count} element{(failing.Count == 1 ? "" : "s")} failed at least one rule.",
+            MainInstruction = Headline(checkedCount, failing.Count, toCheck, unread),
             MainContent = text.ToString().TrimEnd(),
             FooterText = (failing.Count == 0 ? "" : "The failing elements are now selected in the model.\n") + reportNote,
         };
         dialog.Show();
 
         return Result.Succeeded;
+    }
+
+    /// <summary>
+    /// The one-line verdict. "No problems found" is only said when everything was checked and passed.
+    /// </summary>
+    private static string Headline(int checkedCount, int failing, int toCheck, int unread)
+    {
+        if (checkedCount == 0)
+            return "Nothing was checked: the model has no walls, doors or rooms that the rules apply to.";
+        if (failing > 0)
+            return $"{failing} element{(failing == 1 ? "" : "s")} failed at least one rule.";
+        if (toCheck > 0 || unread > 0)
+            return $"No fails, but {toCheck} element{(toCheck == 1 ? "" : "s")} to check and {unread} that could not be checked.";
+        return "No problems found.";
     }
 
     /// <summary>
@@ -108,7 +138,7 @@ public class CheckModelCommand : IExternalCommand
             Directory.CreateDirectory(folder);
 
             var model = string.Concat(doc.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-            var stamp = DateTime.Now.ToString("yyyy-MM-dd HHmm");
+            var stamp = DateTime.Now.ToString("yyyy-MM-dd HHmmss");
             var resultsPath = Path.Combine(folder, $"{model} {stamp} results.csv");
             var levelsPath = Path.Combine(folder, $"{model} {stamp} levels.csv");
 

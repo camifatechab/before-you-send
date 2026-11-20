@@ -30,9 +30,17 @@ public class CsvReportTests
         var levels = new[] { new LevelInfo("L1", 0), new LevelInfo("M1", 3440), new LevelInfo("L2", 4200), new LevelInfo("Ref", 5000, false) };
         var lines = CsvReport.Levels(levels).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 
-        Assert.Equal("Level,Height (mm),Building story,Counted as storey", lines[0]);
-        Assert.Equal("L2,4200,yes,M1 / L2", lines[3]);
-        Assert.Equal("Ref,5000,no,M1 / L2", lines[4]);
+        Assert.Equal("Level,Height (mm),Building story,Ignored by rule,Counted as storey", lines[0]);
+        Assert.Equal("L2,4200,yes,,M1 / L2", lines[3]);
+        Assert.Equal("Ref,5000,no,,M1 / L2", lines[4]);
+    }
+
+    [Fact]
+    public void Levels_list_shows_which_levels_the_rule_ignored()
+    {
+        var levels = new[] { new LevelInfo("L5", 13868), new LevelInfo("Block 43 - Parapet", 15596), new LevelInfo("R1", 16053) };
+        var lines = CsvReport.Levels(levels, 1500, new[] { "Parapet" }).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal("Block 43 - Parapet,15596,yes,yes,L5", lines[2]);
     }
 
     [Theory]

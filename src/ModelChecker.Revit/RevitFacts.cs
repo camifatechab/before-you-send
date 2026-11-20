@@ -128,8 +128,19 @@ public static class RevitFacts
         return found.FirstOrDefault(HasRealValue) ?? found.FirstOrDefault();
     }
 
+    /// <summary>
+    /// True when the parameter holds a usable value. A length of 0 or less is not a real size (curtain-wall
+    /// doors and some families report Width = 0), so it counts as "no value".
+    /// </summary>
     private static bool HasRealValue(Parameter p) =>
-        p.HasValue && (p.StorageType != StorageType.String || !string.IsNullOrWhiteSpace(p.AsString()));
+        p.HasValue && p.StorageType switch
+        {
+            StorageType.String => !string.IsNullOrWhiteSpace(p.AsString()),
+            StorageType.Double => !IsLength(p) || p.AsDouble() > 0,
+            _ => true,
+        };
+
+    private static bool IsLength(Parameter p) => p.Definition.GetDataType() == SpecTypeId.Length;
 
     /// <summary>Reads a parameter as text or a number. Lengths are converted from Revit's feet to millimetres.</summary>
     private static object? Read(Parameter p)
@@ -143,9 +154,10 @@ public static class RevitFacts
                 return p.AsString();
             case StorageType.Double:
                 var raw = p.AsDouble();
-                return p.Definition.GetDataType() == SpecTypeId.Length
-                    ? UnitUtils.ConvertFromInternalUnits(raw, UnitTypeId.Millimeters)
-                    : raw;
+                if (!IsLength(p))
+                    return raw;
+                // A zero or negative length is not a real size: report it as "no value" (cannot check), not as 0 mm.
+                return raw > 0 ? UnitUtils.ConvertFromInternalUnits(raw, UnitTypeId.Millimeters) : null;
             case StorageType.Integer:
                 return (double)p.AsInteger();
             case StorageType.ElementId:

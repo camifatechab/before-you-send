@@ -35,15 +35,17 @@ public static class CsvReport
     public static string Levels(IReadOnlyList<LevelInfo> levels, double minStoreyHeight = LevelCheck.DefaultMinStoreyHeight,
         IReadOnlyList<string>? ignoreLevels = null)
     {
-        levels = LevelCheck.ApplyIgnore(levels, ignoreLevels);
-        var storeys = LevelCheck.BuildStoreys(levels, minStoreyHeight);
+        var used = LevelCheck.ApplyIgnore(levels, ignoreLevels);
+        var storeys = LevelCheck.BuildStoreys(used, minStoreyHeight);
         var csv = new StringBuilder();
-        Row(csv, "Level", "Height (mm)", "Building story", "Counted as storey");
-        foreach (var l in levels.OrderBy(l => l.Elevation))
+        Row(csv, "Level", "Height (mm)", "Building story", "Ignored by rule", "Counted as storey");
+        foreach (var original in levels.OrderBy(l => l.Elevation))
         {
+            var l = used.First(u => u.Name == original.Name);
+            var ignored = original.IsStorey && !l.IsStorey;
             var storey = storeys.FirstOrDefault(s => s.LevelNames.Contains(l.Name))
                 ?? storeys.LastOrDefault(s => s.Bottom <= l.Elevation + 0.5) ?? storeys.FirstOrDefault();
-            Row(csv, l.Name, Num(l.Elevation), l.IsStorey ? "yes" : "no", storey?.Name ?? "");
+            Row(csv, l.Name, Num(l.Elevation), original.IsStorey ? "yes" : "no", ignored ? "yes" : "", storey?.Name ?? "");
         }
         return csv.ToString();
     }

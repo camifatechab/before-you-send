@@ -53,7 +53,8 @@ public static class LevelCheck
             return (Status.Pass, $"On {assigned.Name} as assigned.");
 
         var storeys = BuildStoreys(levels, rule.MinStoreyHeight);
-        var assignedStorey = StoreyContaining(storeys, assigned.Elevation);
+        // A reference level just below its floor (e.g. a slab level 150 mm down) still belongs to that floor.
+        var assignedStorey = StoreyContaining(storeys, assigned.Elevation + rule.Tolerance);
         var home = HomeStorey(storeys, bottom, top);
 
         if (home == assignedStorey)
@@ -77,10 +78,11 @@ public static class LevelCheck
 
         if (height > Epsilon && inAssigned > Epsilon)
             return (Status.Warning,
-                $"Assigned to {assigned.Name}, but most of it is on {home.Name} " +
-                $"(only {Metres(inAssigned)} of {Metres(height)} is on {assignedStorey.Name}; {where}).");
+                $"Assigned to {assigned.Name}, but it starts on {home.Name} " +
+                $"(only {Metres(inAssigned)} of its {Metres(height)} is on {assignedStorey.Name}; {where}).");
 
-        return (Status.Fail, $"Assigned to {assigned.Name}, but it is entirely on {home.Name} ({where}).");
+        return (Status.Fail,
+            $"Assigned to {assigned.Name}, but no part of it is on {assignedStorey.Name}: it starts on {home.Name} ({where}).");
     }
 
     /// <summary>Marks levels whose name contains one of the ignore words as "not a storey".</summary>
