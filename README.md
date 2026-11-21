@@ -40,11 +40,12 @@ The right-level check groups levels into storeys (levels marked Building Story; 
 | Rooms have a number | required | working |
 | Doors are at least 900 mm wide | minimum | working |
 
-**MVP still to build (by the final):** read a small subset of IDS (buildingSMART Information Delivery Specification) as rules: entity (IfcWall, IfcDoor, IfcWindow, IfcSpace, IfcSlab → Revit categories) plus property requirements (must exist, equals, minimum/maximum). Anything outside the subset is reported as "not supported" and skipped, never guessed. A results panel: click a row to zoom to the element, red/yellow colours in the view.
+The right-level check is the core of the project. The data checks (fire rating, room name and number, door width) are simple supporting rules set in `rules.json`. IDS (buildingSMART Information Delivery Specification) is not part of the MVP: after review with the course instructor, IDS describes how information is named for exchange, and it cannot express where elements are placed.
 
 ## 7. Output
 
-- A summary per rule (fail / to review / cannot check / pass, zeros left out) with one example element each.
+- The **Before You Send panel** (docked in Revit): the headline, filters (fail, to review, cannot check, pass), and one row per result, worst first. Clicking a row selects the element and zooms to it.
+- **Colour in view** (panel button): fail = red, to review = yellow in the active view. This is a view setting (undoable with Ctrl+Z), not a change to the elements; **Clear colours** puts back the colours the elements had before.
 - The failing elements selected in the model.
 - Two CSV files in `Documents\Before You Send`: every result (element, level, heights, message) and the level list with the storey each level was grouped into.
 
@@ -83,7 +84,8 @@ Run the tests with `dotnet test tests\ModelChecker.Core.Tests`.
 
 1. Open a Revit project (for example the Snowdon Towers sample that ships with Revit 2026).
 2. Go to the **Before You Send** tab and click **Check model**.
-3. Read the summary. The failing elements are selected in the model.
+3. The Before You Send panel opens. Click a row to zoom to the element, fix it in Revit, then click **Check again**.
+4. Optional: **Colour in view** to see fails in red and elements to review in yellow; **Clear colours** when done.
 
 To change a limit, edit `rules.json` in the installed plugin folder and click **Check model** again.
 
@@ -106,14 +108,14 @@ Everything else passes. The button refuses to run in a project that already has 
 ## 13. Known Limitations
 
 - The right-level check is a rule of thumb with settings (1.5 m storey merge, 300 mm tolerance). Split-level buildings (several blocks with their own levels) and multi-storey walls give "to review" results that need a person's judgement. Tested so far on Autodesk's Snowdon Towers sample and the planted test model.
-- Data rules check that a value is present, not that it is correct, and apply to every element of a category (no filter yet, e.g. not every wall needs a fire rating). The IDS subset is meant to add this.
+- Data rules check that a value is present, not that it is correct, and apply to every element of a category (no filter yet, e.g. not every wall needs a fire rating).
 - Checking native Revit parameters approximates, but is not the same as, what an exported IFC file will contain.
 - Only Revit 2026; property names that are not built in depend on the Revit language.
 - Walls, doors and rooms only; linked models are not checked; phases and design options are not filtered.
 
 ## 14. Future Development
 
-- Export the IFC file and validate it against the full IDS, mapping each failure back to its Revit element.
+- Data rules from an IDS file, and checking the exported IFC against it, mapping each failure back to its Revit element.
 - Naming-convention rules, a rule editor in Revit, BCF issue export.
 - Per-block storeys for split-level sites.
 - An AutoCAD version for layer standards.

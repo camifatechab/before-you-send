@@ -34,6 +34,9 @@ public class App : IExternalApplication
             ToolTip = "In a new, empty project: builds a small model with three planted mistakes, to try Check model on.",
         });
 
+        // The results panel must be registered while Revit starts, before any project opens.
+        ResultsPanel.Register(application);
+
         return Result.Succeeded;
     }
 
