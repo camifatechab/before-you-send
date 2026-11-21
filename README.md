@@ -45,7 +45,8 @@ The right-level check is the core of the project. The data checks (fire rating, 
 ## 7. Output
 
 - The **Before You Send panel** (docked in Revit): the headline, filters (fail, to review, cannot check, pass), and one row per result, worst first. Clicking a row selects the element and zooms to it.
-- **Colour in view** (panel button): fail = red, to review = yellow in the active view. This is a view setting (undoable with Ctrl+Z), not a change to the elements; **Clear colours** puts back the colours the elements had before.
+- **Rule** (panel list): show all rules, or one rule on its own with its counts.
+- **Colour in view** (panel button): fail = red, to review = yellow in the active view, for the chosen rule only. This is a view setting, not a change to the elements; **Clear colours** puts back the colours the elements had before, in every view that was coloured. **Check again** updates the colours to the new results.
 - The failing elements selected in the model.
 - Two CSV files in `Documents\Before You Send`: every result (element, level, heights, message) and the level list with the storey each level was grouped into.
 

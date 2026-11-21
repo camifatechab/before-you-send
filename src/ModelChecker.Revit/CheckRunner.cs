@@ -30,7 +30,8 @@ public sealed class CheckOutcome
 /// </summary>
 public static class CheckRunner
 {
-    public static CheckOutcome Run(UIApplication app)
+    /// <param name="selectFailing">Select the failing elements in Revit (not when the view is coloured: the selection colour hides it).</param>
+    public static CheckOutcome Run(UIApplication app, bool selectFailing = true)
     {
         var uidoc = app.ActiveUIDocument;
         if (uidoc == null)
@@ -63,7 +64,8 @@ public static class CheckRunner
 
         var failing = results.Where(r => r.Status == Status.Fail).Select(r => r.ElementId).Distinct()
             .Select(id => new ElementId(id)).ToList();
-        uidoc.Selection.SetElementIds(failing);
+        if (selectFailing)
+            uidoc.Selection.SetElementIds(failing);
 
         var toReview = results.Where(r => r.Status == Status.Warning).Select(r => r.ElementId).Distinct().Count();
         var unread = results.Where(r => r.Status == Status.CannotCheck).Select(r => r.ElementId).Distinct().Count();
