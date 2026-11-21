@@ -124,6 +124,11 @@ public sealed class ColourHandler : IExternalEventHandler
             var skipped = Apply ? Paint(doc, view) : 0;
             t.Commit();
 
+            // Selected elements are drawn in Revit's selection colour, which hides the red and yellow.
+            if (Apply)
+                uidoc.Selection.SetElementIds(new List<ElementId>());
+            uidoc.RefreshActiveView();
+
             if (skipped > 0)
                 TaskDialog.Show(PanelGuard.Title, $"{skipped} element(s) could not be coloured in this view.");
         }
@@ -186,6 +191,8 @@ public sealed class ColourHandler : IExternalEventHandler
         var ogs = new OverrideGraphicSettings();
         ogs.SetProjectionLineColor(colour);
         ogs.SetCutLineColor(colour);
+        ogs.SetProjectionLineWeight(6);
+        ogs.SetCutLineWeight(6);
         if (solid != null)
         {
             ogs.SetSurfaceForegroundPatternId(solid.Id);

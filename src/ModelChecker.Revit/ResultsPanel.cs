@@ -236,7 +236,7 @@ public sealed class ResultsPage : Page
         }
 
         empty.Text = outcome == null
-            ? "Open a project and click Check model."
+            ? "" // the headline already says what to do
             : rows.Count == 0
                 ? (outcome.Results.Count == 0 ? "Nothing was checked in this model." : "Nothing to show with these filters. Tick Pass to see everything that passed.")
                 : "";
@@ -244,18 +244,38 @@ public sealed class ResultsPage : Page
         list.Visibility = rows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    /// <summary>
+    /// Opens the report in Excel if it is installed. Otherwise shows the file in its folder, because
+    /// .csv files may be set to open in a code editor on this computer.
+    /// </summary>
     private void OpenReport()
     {
         if (outcome?.ReportPath is not { } path || !File.Exists(path))
             return;
         try
         {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            var excel = ExcelPath();
+            if (excel != null)
+                Process.Start(new ProcessStartInfo(excel) { ArgumentList = { path }, UseShellExecute = false });
+            else
+                Process.Start("explorer.exe", $"/select,\"{path}\"");
         }
         catch (Exception ex)
         {
             TaskDialog.Show("Report", "The report could not be opened: " + ex.Message + "\n\n" + path);
         }
+    }
+
+    private static string? ExcelPath()
+    {
+        const string key = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\excel.exe";
+        foreach (var root in new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine })
+        {
+            using var k = root.OpenSubKey(key);
+            if (k?.GetValue(null) is string exe && File.Exists(exe.Trim('"')))
+                return exe.Trim('"');
+        }
+        return null;
     }
 
     private static Button MakeButton(string text, string tip, Action onClick)
