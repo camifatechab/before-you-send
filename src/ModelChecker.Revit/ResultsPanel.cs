@@ -134,7 +134,7 @@ public sealed class ResultsPage : Page
               <TextBlock Text="{Binding Element}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Element}"/>
             </DockPanel>
             <TextBlock Margin="84,1,0,0" Text="{Binding Message}" TextWrapping="Wrap"/>
-            <TextBlock Margin="84,1,0,0"Text="{Binding Rule}" Foreground="#777777" FontSize="11" TextWrapping="Wrap" Visibility="{Binding RuleVisibility}"/>
+            <TextBlock Margin="84,1,0,0" Text="{Binding Rule}" Foreground="#777777" FontSize="11" TextWrapping="Wrap" Visibility="{Binding RuleVisibility}"/>
           </StackPanel>
         </DataTemplate>
         """;
