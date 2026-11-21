@@ -2,19 +2,20 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
+using System.Windows.Markup;
 using System.Windows.Media;
 using Autodesk.Revit.UI;
 using ModelChecker.Core;
 using Color = System.Windows.Media.Color;
+using ComboBox = System.Windows.Controls.ComboBox;
 using Grid = System.Windows.Controls.Grid;
 
 namespace ModelChecker.Revit;
 
 /// <summary>
-/// The dockable "Before You Send" panel: headline, status filters, one row per result (worst first),
-/// click a row to zoom to the element, and buttons to check again, colour the view, clear colours and
-/// open the CSV report.
+/// The dockable "Before You Send" panel: headline, rule choice, status filters, one entry per result
+/// (worst first), click an entry to zoom to the element, and buttons to check again, colour the view,
+/// clear colours and open the report.
 ///
 /// The panel lives outside Revit's command context, so every action that touches Revit is passed to
 /// Revit through an ExternalEvent (Revit runs it when it is safe to do so).
@@ -92,7 +93,7 @@ public static class ResultsPanel
     }
 }
 
-/// <summary>One row of the results list.</summary>
+/// <summary>One entry of the results list.</summary>
 public sealed class ResultRow
 {
     public required long Id { get; init; }
@@ -102,9 +103,12 @@ public sealed class ResultRow
     public required string Element { get; init; }
     public required string Level { get; init; }
     public required string Message { get; init; }
+
+    /// <summary>The rule line is shown only when the list mixes several rules.</summary>
+    public required Visibility RuleVisibility { get; init; }
 }
 
-/// <summary>The panel's content, built in code (no XAML) so every part is visible in one file.</summary>
+/// <summary>The panel's content, built in code so every part is visible in one file.</summary>
 public sealed class ResultsPage : Page
 {
     private static readonly Brush Red = new SolidColorBrush(Color.FromRgb(200, 30, 30));
@@ -112,18 +116,39 @@ public sealed class ResultsPage : Page
     private static readonly Brush Grey = new SolidColorBrush(Color.FromRgb(110, 110, 110));
     private static readonly Brush Green = new SolidColorBrush(Color.FromRgb(30, 130, 60));
 
+    /// <summary>
+    /// Each result takes two lines: status, element and level on the first, the problem underneath
+    /// (wrapped, so the narrow panel never needs scrolling sideways), and the rule in small grey text
+    /// when all rules are listed together.
+    /// </summary>
+    private const string RowTemplate = """
+        <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+          <StackPanel Margin="0,4,0,4">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Width="74" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold"/>
+              <TextBlock DockPanel.Dock="Right" Margin="8,0,0,0" Text="{Binding Level}" Foreground="#666666"/>
+              <TextBlock Text="{Binding Element}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+            <TextBlock Margin="74,1,0,0" Text="{Binding Message}" TextWrapping="Wrap"/>
+            <TextBlock Margin="74,1,0,0" Text="{Binding Rule}" Foreground="#777777" FontSize="11" TextWrapping="Wrap" Visibility="{Binding RuleVisibility}"/>
+          </StackPanel>
+        </DataTemplate>
+        """;
+
     private readonly TextBlock title = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, Text = "Before You Send" };
     private readonly TextBlock headline = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Text = "Open a project and click Check model." };
     private readonly TextBlock meta = new() { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap };
+    private readonly ComboBox ruleChoice = new() { Margin = new Thickness(0, 2, 0, 0) };
     private readonly CheckBox showFail = new() { IsChecked = true, Margin = new Thickness(0, 0, 10, 0) };
     private readonly CheckBox showReview = new() { IsChecked = true, Margin = new Thickness(0, 0, 10, 0) };
     private readonly CheckBox showUnread = new() { IsChecked = false, Margin = new Thickness(0, 0, 10, 0) };
     private readonly CheckBox showPass = new() { IsChecked = false };
-    private readonly ListView list = new();
+    private readonly ListBox list = new();
     private readonly TextBlock empty = new() { Foreground = Grey, Margin = new Thickness(4, 8, 4, 8), TextWrapping = TextWrapping.Wrap };
     private readonly Button openReport;
     private readonly ObservableCollection<ResultRow> rows = new();
     private CheckOutcome? outcome;
+    private bool rebuildingRules;
 
     public ResultsPage()
     {
@@ -134,8 +159,15 @@ public sealed class ResultsPage : Page
         buttons.Children.Add(MakeButton("Check again", "Run the check again after fixing", ResultsPanel.RequestRecheck));
         buttons.Children.Add(MakeButton("Colour in view", "Fail = red, to review = yellow, in the active view (Ctrl+Z undoes it)", () => ResultsPanel.RequestColours(true)));
         buttons.Children.Add(MakeButton("Clear colours", "Put back the colours the elements had before", () => ResultsPanel.RequestColours(false)));
-        openReport = MakeButton("Open report", "Open the CSV report of this check", OpenReport);
+        openReport = MakeButton("Open report", "Open the full report of this check in Excel", OpenReport);
         buttons.Children.Add(openReport);
+
+        var ruleLabel = new TextBlock { Text = "Rule", Foreground = Grey, FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
+        ruleChoice.SelectionChanged += (_, _) =>
+        {
+            if (!rebuildingRules)
+                ShowRule();
+        };
 
         var filters = new WrapPanel { Margin = new Thickness(0, 8, 0, 4) };
         foreach (var box in new[] { showFail, showReview, showUnread, showPass })
@@ -144,28 +176,28 @@ public sealed class ResultsPage : Page
             filters.Children.Add(box);
         }
 
-        var grid = new GridView();
-        grid.Columns.Add(new GridViewColumn { Header = "Status", Width = 78, CellTemplate = StatusTemplate() });
-        grid.Columns.Add(new GridViewColumn { Header = "Element", Width = 150, DisplayMemberBinding = new Binding(nameof(ResultRow.Element)) });
-        grid.Columns.Add(new GridViewColumn { Header = "Level", Width = 80, DisplayMemberBinding = new Binding(nameof(ResultRow.Level)) });
-        grid.Columns.Add(new GridViewColumn { Header = "Problem", Width = 330, DisplayMemberBinding = new Binding(nameof(ResultRow.Message)) });
-        grid.Columns.Add(new GridViewColumn { Header = "Rule", Width = 180, DisplayMemberBinding = new Binding(nameof(ResultRow.Rule)) });
-        list.View = grid;
         list.ItemsSource = rows;
+        list.ItemTemplate = (DataTemplate)XamlReader.Parse(RowTemplate);
         list.SelectionMode = SelectionMode.Single;
+        list.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
+        VirtualizingPanel.SetIsVirtualizing(list, true);
+        VirtualizingPanel.SetScrollUnit(list, ScrollUnit.Pixel);
         list.SelectionChanged += (_, _) =>
         {
             if (list.SelectedItem is ResultRow row)
                 ResultsPanel.RequestZoom(row.Id);
         };
 
-        var hint = new TextBlock { Foreground = Grey, FontSize = 11, Margin = new Thickness(0, 6, 0, 0), Text = "Click a row to select the element and zoom to it." };
+        var hint = new TextBlock { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap, Text = "Click a row to select the element and zoom to it." };
 
         var top = new StackPanel { Margin = new Thickness(10, 10, 10, 0) };
         top.Children.Add(title);
         top.Children.Add(headline);
         top.Children.Add(meta);
         top.Children.Add(buttons);
+        top.Children.Add(ruleLabel);
+        top.Children.Add(ruleChoice);
         top.Children.Add(filters);
 
         var layout = new Grid();
@@ -184,8 +216,8 @@ public sealed class ResultsPage : Page
         layout.Children.Add(hint);
         Content = layout;
 
-        UpdateFilterLabels(new Dictionary<Status, int>());
-        Refresh();
+        RebuildRules();
+        ShowRule();
     }
 
     public void Show(CheckOutcome result)
@@ -196,7 +228,37 @@ public sealed class ResultsPage : Page
         meta.Text = $"{result.ModelTitle} · checked {result.CheckedAt:HH:mm:ss}" +
                     (result.ReportPath == null ? " · " + result.ReportNote : "");
         openReport.IsEnabled = result.ReportPath != null;
-        UpdateFilterLabels(ResultList.Counts(result.Results));
+        RebuildRules();
+        ShowRule();
+    }
+
+    /// <summary>The chosen rule's id, or null for all rules.</summary>
+    private string? ChosenRule => (ruleChoice.SelectedItem as ComboBoxItem)?.Tag as string;
+
+    /// <summary>Fills the rule list from the latest check, keeping the rule that was chosen before.</summary>
+    private void RebuildRules()
+    {
+        var keep = ChosenRule;
+        rebuildingRules = true;
+        ruleChoice.Items.Clear();
+
+        var summary = outcome?.Summary ?? Array.Empty<RuleSummary>();
+        var total = new RuleSummary(new Rule("", "All rules", "", RuleType.Required, "", null, null),
+            summary.Sum(s => s.Pass), summary.Sum(s => s.Warning), summary.Sum(s => s.Fail), summary.Sum(s => s.CannotCheck));
+        ruleChoice.Items.Add(new ComboBoxItem { Content = outcome == null ? "All rules" : ResultList.RuleLabel(total), Tag = null });
+        foreach (var s in summary)
+            ruleChoice.Items.Add(new ComboBoxItem { Content = ResultList.RuleLabel(s), Tag = s.Rule.Id });
+
+        ruleChoice.SelectedItem = ruleChoice.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string?)i.Tag == keep)
+                                  ?? ruleChoice.Items[0];
+        rebuildingRules = false;
+    }
+
+    /// <summary>A different rule was chosen: the status counts and the list follow it.</summary>
+    private void ShowRule()
+    {
+        var results = outcome == null ? Enumerable.Empty<CheckResult>() : ResultList.ForRule(outcome.Results, ChosenRule);
+        UpdateFilterLabels(ResultList.Counts(results));
         Refresh();
     }
 
@@ -220,7 +282,8 @@ public sealed class ResultsPage : Page
 
         if (outcome != null)
         {
-            foreach (var r in ResultList.Rows(outcome.Results, show))
+            var ruleLine = ChosenRule == null ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var r in ResultList.Rows(outcome.Results, show, ChosenRule))
             {
                 rows.Add(new ResultRow
                 {
@@ -231,6 +294,7 @@ public sealed class ResultsPage : Page
                     Element = r.ElementName,
                     Level = r.Level ?? "",
                     Message = r.Message,
+                    RuleVisibility = ruleLine,
                 });
             }
         }
@@ -283,14 +347,5 @@ public sealed class ResultsPage : Page
         var button = new Button { Content = text, ToolTip = tip, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 6) };
         button.Click += (_, _) => onClick();
         return button;
-    }
-
-    private static DataTemplate StatusTemplate()
-    {
-        var text = new FrameworkElementFactory(typeof(TextBlock));
-        text.SetBinding(TextBlock.TextProperty, new Binding(nameof(ResultRow.Status)));
-        text.SetBinding(TextBlock.ForegroundProperty, new Binding(nameof(ResultRow.StatusBrush)));
-        text.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
-        return new DataTemplate { VisualTree = text };
     }
 }

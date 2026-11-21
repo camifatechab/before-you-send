@@ -44,4 +44,32 @@ public class ResultListTests
         Assert.Equal(0, counts[Status.Pass]);
         Assert.Equal(0, counts[Status.CannotCheck]);
     }
+
+    private static CheckResult InRule(long id, string ruleId, Status s) =>
+        new(ruleId, "Title " + ruleId, id, "Walls", "Wall", "L1", s, "msg");
+
+    [Fact]
+    public void One_rule_can_be_shown_on_its_own()
+    {
+        var results = new[] { InRule(1, "level", Status.Fail), InRule(2, "fire", Status.Fail), InRule(3, "level", Status.Warning) };
+        var all = new HashSet<Status>(Enum.GetValues<Status>());
+        Assert.Equal(new long[] { 1, 3 }, ResultList.Rows(results, all, "level").Select(r => r.ElementId).ToArray());
+        Assert.Equal(3, ResultList.Rows(results, all, null).Count);
+    }
+
+    private static Rule LevelRule => new("level", "Walls are on the right level", "Walls", RuleType.Level, "", null, null);
+
+    [Fact]
+    public void Rule_label_names_what_needs_attention_worst_first()
+    {
+        Assert.Equal("Walls are on the right level (26 fail · 31 to review)",
+            ResultList.RuleLabel(new RuleSummary(LevelRule, 1070, 31, 26, 0)));
+    }
+
+    [Fact]
+    public void Rule_label_says_all_pass_or_nothing_to_check()
+    {
+        Assert.Equal("Walls are on the right level (all pass)", ResultList.RuleLabel(new RuleSummary(LevelRule, 5, 0, 0, 0)));
+        Assert.Equal("Walls are on the right level (nothing to check)", ResultList.RuleLabel(new RuleSummary(LevelRule, 0, 0, 0, 0)));
+    }
 }
