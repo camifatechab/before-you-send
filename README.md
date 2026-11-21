@@ -56,8 +56,9 @@ The right-level check is the core of the project. The data checks (fire rating, 
 Revit (open model) ── walls, doors, rooms + their properties ──► RevitFacts (plugin)
 rules.json ──────────── rules and limits ───────────────────────► RuleSet (Core)
 RevitFacts ──────────── plain element facts ────────────────────► Checker (Core)
-Checker ─────────────── pass / fail / cannot-check results ─────► CheckModelCommand
-CheckModelCommand ───── ids of failing elements ────────────────► Revit selection
+Checker ─────────────── pass / fail / cannot-check results ─────► CheckRunner (plugin)
+CheckRunner ─────────── ids of failing elements ────────────────► Revit selection
+CheckRunner ─────────── all results ────────────────────────────► CSV report + results panel
 ```
 
 - `src/ModelChecker.Core`: the rules and the checking. Knows nothing about Revit, so it is tested on its own.
