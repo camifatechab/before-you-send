@@ -1,0 +1,18 @@
+<Project>
+
+  <!-- Builds that do not depend on where the repository sits on disk: no folder or Windows user name
+       ends up inside the DLLs. Source paths are written as /_/ instead of the real folder. -->
+  <PropertyGroup>
+    <Deterministic>true</Deterministic>
+    <PathMap>$([MSBuild]::EnsureTrailingSlash('$(MSBuildThisFileDirectory)'))=/_/</PathMap>
+  </PropertyGroup>
+
+  <!-- Release (what testers get): no debug symbols, so no PDB file and no PDB path in the DLLs. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>
