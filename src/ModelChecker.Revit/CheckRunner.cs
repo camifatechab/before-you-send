@@ -77,7 +77,8 @@ public static class CheckRunner
             Results = results,
             Summary = summary,
             Headline = notes.Count == 0 ? headline : headline + "\n" + string.Join("\n", notes),
-            SummaryText = SummaryText(summary, results, notes),
+            // The notes are already under the headline; the summary does not repeat them.
+            SummaryText = SummaryText(summary, results),
             ReportNote = reportNote,
             ReportPath = reportPath,
             FailingCount = failing.Count,
@@ -126,9 +127,11 @@ public static class CheckRunner
         return notes;
     }
 
-    /// <summary>Per-rule counts with one example each (used if the panel cannot be shown).</summary>
-    private static string SummaryText(IReadOnlyList<RuleSummary> summary, IReadOnlyList<CheckResult> results,
-        IReadOnlyList<string> notes)
+    /// <summary>
+    /// Per-rule counts with one example each (used if the panel cannot be shown). The notes on what was
+    /// left out are not part of it: the dialog shows them once, under the headline.
+    /// </summary>
+    private static string SummaryText(IReadOnlyList<RuleSummary> summary, IReadOnlyList<CheckResult> results)
     {
         var text = new StringBuilder();
         foreach (var s in summary)
@@ -139,13 +142,6 @@ public static class CheckRunner
                 .OrderBy(r => ResultList.Severity(r.Status)).FirstOrDefault();
             if (example != null)
                 text.AppendLine("    " + Texts.Example(example.ElementName, example.ElementId, example.Message));
-        }
-
-        if (notes.Count > 0)
-        {
-            text.AppendLine();
-            foreach (var note in notes)
-                text.AppendLine(note);
         }
         return text.ToString().TrimEnd();
     }

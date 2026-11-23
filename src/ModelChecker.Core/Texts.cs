@@ -468,6 +468,13 @@ public static class Texts
 
     public static string NoColoursToClear => T("No colours to clear.", "No hay colores que quitar.");
 
+    /// <summary>Views Clear colours had to leave as they are (owned by another user, or Revit refused the change).</summary>
+    public static string ViewsNotCleared(int n) => P(n,
+        "{0} view could not be cleared (it may be owned by another user). Its colours were left as they are.",
+        "{0} views could not be cleared (they may be owned by another user). Their colours were left as they are.",
+        "No se pudieron quitar los colores de {0} vista (puede que pertenezca a otro usuario). Sus colores quedaron como estaban.",
+        "No se pudieron quitar los colores de {0} vistas (puede que pertenezcan a otro usuario). Sus colores quedaron como estaban.");
+
     public static string ColoursCleared(int elements, int views)
     {
         var args = new object?[] { elements, views };

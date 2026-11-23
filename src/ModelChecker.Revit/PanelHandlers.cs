@@ -96,7 +96,7 @@ public sealed class RecheckHandler : IExternalEventHandler
 /// panel is coloured (or all rules). This changes only how the view displays the elements, never the
 /// elements themselves. The look each element had before is remembered, and Clear colours puts it back
 /// in every view of the project that was coloured. Red or yellow this plugin left behind without a
-/// record (after Save As, reopening the file or Undo) is found in the views and removed as well.
+/// record (after Save As, reopening the file or Undo) is found and removed as well.
 /// </summary>
 public sealed class ColourHandler : IExternalEventHandler
 {
@@ -232,52 +232,154 @@ public sealed class ColourHandler : IExternalEventHandler
     }
 
     /// <summary>
-    /// Puts back the remembered looks, then removes any red or yellow of this plugin still left in the
-    /// project's views (for example after Save As, reopening the file or Undo, when nothing is remembered).
+    /// Puts back the remembered looks first (fast: only the elements on record). Only when that clears
+    /// nothing (after Save As, reopening the file or Undo, when nothing is remembered) does it look for red
+    /// or yellow of this plugin still left, and then only in the active view and the views with no record,
+    /// and only among the rule categories. View templates are skipped, and so are views owned by another
+    /// user in a workshared model. Each view is changed in its own transaction, so a view that cannot be
+    /// changed does not stop the others; together they are still one step in Revit's Undo list.
     /// </summary>
     private static void Clear(UIDocument uidoc)
     {
         var doc = uidoc.Document;
-        var keys = KeysOf(doc);
-        var cleared = 0;
-        var clearedViews = 0;
-        using (var t = new Transaction(doc, Texts.UndoClear))
+        var plan = new List<ClearStep>();
+        var recordedViews = new HashSet<long>();
+        var notEditable = 0;
+
+        // Fast path: the views on record.
+        foreach (var key in KeysOf(doc))
         {
-            t.Start();
-            var restored = new Dictionary<long, int>();
-            foreach (var key in keys)
+            if (doc.GetElement(new ElementId(ViewIdOf(doc, key))) is not View v)
             {
-                if (doc.GetElement(new ElementId(ViewIdOf(doc, key))) is View v)
-                    restored[v.Id.Value] = Restore(doc, v);
+                Saved.Remove(key); // view deleted since
+                continue;
             }
+            recordedViews.Add(v.Id.Value);
+            var coloured = ColouredOnRecord(v, Saved[key]);
+            if (coloured == 0)
+                Saved.Remove(key); // colours already gone (Undo): nothing to put back
+            else if (!CanEdit(doc, v))
+                notEditable++;
+            else
+                plan.Add(new ClearStep(v, key, coloured, new List<ElementId>()));
+        }
 
-            foreach (var view in new FilteredElementCollector(doc).OfClass(typeof(View)).Cast<View>())
+        // Slow path, only when the records found nothing to clear.
+        if (plan.Count == 0 && notEditable == 0)
+        {
+            var activeId = doc.ActiveView?.Id;
+            var views = new FilteredElementCollector(doc).OfClass(typeof(View)).Cast<View>()
+                .Where(v => v.Id == activeId || !recordedViews.Contains(v.Id.Value));
+            foreach (var view in views)
             {
-                var count = ResetOurColours(doc, view) + restored.GetValueOrDefault(view.Id.Value);
-                cleared += count;
-                if (count > 0)
-                    clearedViews++;
-            }
-
-            if (cleared == 0)
-            {
-                // Restore only put back looks that were already showing: nothing to change.
-                t.RollBack();
-                foreach (var key in keys)
-                    Saved.Remove(key);
-                TaskDialog.Show(PanelGuard.Title, Texts.NoColoursToClear);
-                return;
-            }
-            if (t.Commit() != TransactionStatus.Committed)
-            {
-                TaskDialog.Show(PanelGuard.Title, NotChanged);
-                return;
+                if (view.IsTemplate || !view.AreGraphicsOverridesAllowed())
+                    continue;
+                var leftover = FindOurColours(doc, view);
+                if (leftover.Count == 0)
+                    continue;
+                if (!CanEdit(doc, view))
+                    notEditable++; // owned by another user: left as it is, and said so
+                else
+                    plan.Add(new ClearStep(view, null, leftover.Count, leftover));
             }
         }
-        foreach (var key in keys)
-            Saved.Remove(key);
+
+        if (plan.Count == 0)
+        {
+            TaskDialog.Show(PanelGuard.Title,
+                notEditable > 0 ? Texts.ViewsNotCleared(notEditable) : Texts.NoColoursToClear);
+            return;
+        }
+
+        var cleared = 0;
+        var clearedViews = 0;
+        var failed = 0;
+        using (var group = new TransactionGroup(doc, Texts.UndoClear))
+        {
+            group.Start();
+            foreach (var step in plan)
+            {
+                if (ClearView(doc, step))
+                {
+                    cleared += step.Count;
+                    clearedViews++;
+                    if (step.Key != null)
+                        Saved.Remove(step.Key);
+                }
+                else
+                {
+                    failed++;
+                }
+            }
+            if (clearedViews > 0)
+                group.Assimilate();
+            else
+                group.RollBack();
+        }
+
         uidoc.RefreshActiveView();
-        TaskDialog.Show(PanelGuard.Title, Texts.ColoursCleared(cleared, clearedViews));
+        var message = clearedViews > 0 ? Texts.ColoursCleared(cleared, clearedViews) : NotChanged;
+        if (notEditable + failed > 0)
+            message += "\n\n" + Texts.ViewsNotCleared(notEditable + failed);
+        TaskDialog.Show(PanelGuard.Title, message);
+    }
+
+    /// <summary>One view to clear: its record key (if any), how many elements show the colours, and leftovers to reset.</summary>
+    private sealed record ClearStep(View View, string? Key, int Count, List<ElementId> Leftover);
+
+    /// <summary>Clears one view in its own transaction. False if Revit did not accept the change.</summary>
+    private static bool ClearView(Document doc, ClearStep step)
+    {
+        using var t = new Transaction(doc, Texts.UndoClear);
+        try
+        {
+            t.Start();
+            if (step.Key != null)
+                Restore(doc, step.View);
+            foreach (var id in step.Leftover)
+            {
+                try { step.View.SetElementOverrides(id, new OverrideGraphicSettings()); }
+                catch (Exception) { /* element that cannot have overrides */ }
+            }
+            return t.Commit() == TransactionStatus.Committed;
+        }
+        catch (Exception)
+        {
+            if (t.HasStarted() && !t.HasEnded())
+                t.RollBack();
+            return false;
+        }
+    }
+
+    /// <summary>False for a view another user owns in a workshared model: changing it would fail.</summary>
+    private static bool CanEdit(Document doc, View view)
+    {
+        if (!doc.IsWorkshared)
+            return true;
+        try
+        {
+            return WorksharingUtils.GetCheckoutStatus(doc, view.Id) != CheckoutStatus.OwnedByOtherUser;
+        }
+        catch (Exception)
+        {
+            return true; // unknown: try, and let the transaction say no
+        }
+    }
+
+    /// <summary>How many elements on record still show this plugin's colours in the view. Reads only.</summary>
+    private static int ColouredOnRecord(View view, Dictionary<long, OverrideGraphicSettings> originals)
+    {
+        var coloured = 0;
+        foreach (var elementId in originals.Keys)
+        {
+            try
+            {
+                if (IsOurColour(view.GetElementOverrides(new ElementId(elementId))))
+                    coloured++;
+            }
+            catch (Exception) { /* element deleted since */ }
+        }
+        return coloured;
     }
 
     /// <summary>Two open projects can have views with the same id, so the project is part of the key.</summary>
@@ -294,51 +396,46 @@ public sealed class ColourHandler : IExternalEventHandler
     private static long ViewIdOf(Document doc, string key) => long.Parse(key[DocKey(doc).Length..]);
 
     /// <summary>
-    /// Puts back the overrides that elements had before this plugin coloured them, and returns how many
-    /// of them were still showing the colours. The record is not changed here: the caller updates it
-    /// once the transaction has committed.
+    /// Puts back the overrides that elements had before this plugin coloured them. The record is not
+    /// changed here: the caller updates it once the transaction has committed.
     /// </summary>
-    private static int Restore(Document doc, View view)
+    private static void Restore(Document doc, View view)
     {
         if (!Saved.TryGetValue(Key(doc, view.Id), out var originals))
-            return 0;
-        var coloured = 0;
+            return;
         foreach (var (elementId, original) in originals)
         {
             try
             {
-                var id = new ElementId(elementId);
-                if (IsOurColour(view.GetElementOverrides(id)))
-                    coloured++;
-                view.SetElementOverrides(id, original);
+                view.SetElementOverrides(new ElementId(elementId), original);
             }
             catch (Exception) { /* element deleted since: nothing to restore */ }
         }
-        return coloured;
     }
 
-    /// <summary>Resets every element in the view that shows this plugin's red or yellow. Returns how many.</summary>
-    private static int ResetOurColours(Document doc, View view)
+    /// <summary>
+    /// The elements of the rule categories (walls, doors, windows, rooms, floors) that show this plugin's
+    /// red or yellow in the view. Reads only.
+    /// </summary>
+    private static List<ElementId> FindOurColours(Document doc, View view)
     {
-        var count = 0;
+        var found = new List<ElementId>();
         try
         {
-            if (view.IsTemplate || !view.AreGraphicsOverridesAllowed())
-                return 0;
-            foreach (var id in new FilteredElementCollector(doc, view.Id).WhereElementIsNotElementType().ToElementIds())
+            var categories = new ElementMulticategoryFilter(RevitFacts.Categories.Values.ToList());
+            foreach (var id in new FilteredElementCollector(doc, view.Id).WherePasses(categories)
+                         .WhereElementIsNotElementType().ToElementIds())
             {
                 try
                 {
-                    if (!IsOurColour(view.GetElementOverrides(id)))
-                        continue;
-                    view.SetElementOverrides(id, new OverrideGraphicSettings());
-                    count++;
+                    if (IsOurColour(view.GetElementOverrides(id)))
+                        found.Add(id);
                 }
                 catch (Exception) { /* element that cannot have overrides */ }
             }
         }
         catch (Exception) { /* view whose elements cannot be listed */ }
-        return count;
+        return found;
     }
 
     private static (Dictionary<long, OverrideGraphicSettings> Originals, int Skipped) Paint(Document doc, View view, string? ruleId)
