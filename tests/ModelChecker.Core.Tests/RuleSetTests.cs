@@ -76,6 +76,37 @@ public class RuleSetTests
         Assert.Contains("mm", ex.Message);
     }
 
+    [Theory]
+    [InlineData("level", "\"tolerence\": 50", "\"tolerence\"")]
+    [InlineData("level", "\"minStoryHeight\": 1500", "\"minStoryHeight\"")]
+    [InlineData("required\", \"property\": \"Name", "\"min\": 5", "\"min\"")]
+    public void Unknown_fields_are_reported_with_the_allowed_names(string type, string extra, string field)
+    {
+        var json = $$"""{ "rules": [ { "id": "x", "title": "X", "category": "Walls", "type": "{{type}}", {{extra}} } ] }""";
+        var ex = Assert.Throws<RulesException>(() => RuleSet.Load(json));
+        Assert.Contains($"unknown field {field}", ex.Message);
+        Assert.Contains("can only have:", ex.Message);
+    }
+
+    [Fact]
+    public void A_wrongly_capitalised_field_suggests_the_right_name()
+    {
+        const string json = """
+            { "rules": [ { "id": "x", "title": "X", "category": "Walls", "type": "level", "ignorelevels": ["Parapet"] } ] }
+            """;
+        var ex = Assert.Throws<RulesException>(() => RuleSet.Load(json));
+        Assert.Contains("Did you mean \"ignoreLevels\"?", ex.Message);
+    }
+
+    [Fact]
+    public void A_note_is_allowed_on_any_rule()
+    {
+        const string json = """
+            { "rules": [ { "id": "x", "title": "X", "category": "Walls", "type": "required", "property": "Name", "note": "for testing" } ] }
+            """;
+        Assert.Single(RuleSet.Load(json).Rules);
+    }
+
     [Fact]
     public void Duplicate_ids_are_reported()
     {
