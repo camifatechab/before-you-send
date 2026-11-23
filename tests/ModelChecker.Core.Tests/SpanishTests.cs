@@ -33,7 +33,7 @@ public sealed class SpanishTests : IDisposable
     }
 
     [Fact]
-    public void The_default_language_is_English()
+    public void Switching_the_language_is_undone_when_disposed()
     {
         using (Texts.Use(Language.English))
             Assert.Equal("fail", CsvReport.StatusText(Status.Fail));
@@ -43,14 +43,14 @@ public sealed class SpanishTests : IDisposable
     [Fact]
     public void Level_messages_are_whole_Spanish_sentences_with_a_decimal_comma()
     {
-        Assert.Equal("En L1, según su asignación.", LevelMessage(0, 4200));
-        Assert.Equal("Elemento asignado a L1, pero ninguna parte está en L1: empieza en L2 (base 4,2 m por encima de L1).",
+        Assert.Equal("Está en su nivel asignado, L1.", LevelMessage(0, 4200));
+        Assert.Equal("Elemento asignado a L1, pero ninguna parte está en L1: empieza en L2 (base a 4,2 m por encima de L1).",
             LevelMessage(4200, 8400));
-        Assert.Equal("Elemento asignado a L3, pero ninguna parte está en L3: empieza en L1 (base 7,4 m por debajo de L3).",
+        Assert.Equal("Elemento asignado a L3, pero ninguna parte está en L3: empieza en L1 (base a 7,4 m por debajo de L3).",
             LevelMessage(1000, 4200, "L3"));
-        Assert.Equal("Elemento asignado a L1, pero empieza en L2 (en L1 solo hay 0,7 m de sus 4,2 m de altura; base 3,5 m por encima de L1).",
+        Assert.Equal("Elemento asignado a L1, pero empieza en L2 (en L1 solo hay 0,7 m de sus 4,2 m de altura; base a 3,5 m por encima de L1).",
             LevelMessage(3500, 7700));
-        Assert.Equal("Cuelga 2 m desde L2, como un plafón o una cenefa.", LevelMessage(2200, 4200, "L2"));
+        Assert.Equal("Cuelga 2 m por debajo de L2, como una cenefa o un descolgado de cielorraso.", LevelMessage(2200, 4200, "L2"));
     }
 
     [Fact]
@@ -67,14 +67,14 @@ public sealed class SpanishTests : IDisposable
         var fire = Shipped.Rules.Single(r => r.Id == "wall-fire-rating");
         var width = Shipped.Rules.Single(r => r.Id == "door-min-width");
 
-        Assert.Equal("La propiedad \"Clasificación de resistencia al fuego\" está vacía.",
+        Assert.Equal("El parámetro \"Resistencia al fuego\" está vacío.",
             Checker.Evaluate(fire, Facts(("Fire Rating", ""))).Item2);
-        Assert.Equal("Este elemento no tiene la propiedad \"Clasificación de resistencia al fuego\".",
+        Assert.Equal("Este elemento no tiene el parámetro \"Resistencia al fuego\".",
             Checker.Evaluate(fire, Facts()).Item2);
         Assert.Equal("762 mm, por debajo del mínimo de 900", Checker.Evaluate(width, Facts(("Width", 762.0))).Item2);
         Assert.Equal("899,5 mm, por debajo del mínimo de 900", Checker.Evaluate(width, Facts(("Width", 899.5))).Item2);
         Assert.Equal("915 mm (mínimo 900)", Checker.Evaluate(width, Facts(("Width", 915.0))).Item2);
-        Assert.Equal("La propiedad \"Ancho\" no tiene un número.", Checker.Evaluate(width, Facts(("Width", "a"))).Item2);
+        Assert.Equal("El parámetro \"Anchura\" no tiene un valor numérico.", Checker.Evaluate(width, Facts(("Width", "a"))).Item2);
     }
 
     [Fact]
@@ -95,12 +95,16 @@ public sealed class SpanishTests : IDisposable
         Assert.Equal("1 elemento tiene al menos una falla.", Texts.Failing(1));
         Assert.Equal("26 elementos tienen al menos una falla.", Texts.Failing(26));
         Assert.Equal("Sin fallas, pero hay 1 elemento por revisar y 1 que no se pudo verificar.", Texts.NoFails(1, 1));
-        Assert.Equal("Sin fallas, pero hay 3 elementos por revisar y 0 que no se pudieron verificar.", Texts.NoFails(3, 0));
+        Assert.Equal("Sin fallas, pero hay 2 elementos por revisar y 3 que no se pudieron verificar.", Texts.NoFails(2, 3));
+        Assert.Equal("Sin fallas, pero hay 1 elemento por revisar.", Texts.NoFails(1, 0));
+        Assert.Equal("Sin fallas, pero hay 3 elementos por revisar.", Texts.NoFails(3, 0));
+        Assert.Equal("Sin fallas, pero 1 elemento no se pudo verificar.", Texts.NoFails(0, 1));
+        Assert.Equal("Sin fallas, pero 2 elementos no se pudieron verificar.", Texts.NoFails(0, 2));
         Assert.Equal("No se encontraron problemas.", Texts.NoProblems);
         Assert.Equal("No se revisó nada.", Texts.NothingCheckedUnsupported);
         Assert.StartsWith("No se revisó nada: ", Texts.NothingChecked);
-        Assert.Equal("Excluida: 1 habitación no cerrada (sin área).", Texts.RoomsNotEnclosed(1));
-        Assert.Equal("Excluidas: 4 habitaciones no cerradas (sin área).", Texts.RoomsNotEnclosed(4));
+        Assert.Equal("Se excluyó 1 habitación no cerrada (sin área).", Texts.RoomsNotEnclosed(1));
+        Assert.Equal("Se excluyeron 4 habitaciones no cerradas (sin área).", Texts.RoomsNotEnclosed(4));
     }
 
     [Fact]
@@ -112,6 +116,9 @@ public sealed class SpanishTests : IDisposable
             Assert.Equal("2 elements failed at least one rule.", Texts.Failing(2));
             Assert.Equal("Left out: 1 room not placed in any plan (only in schedules).", Texts.RoomsNotPlaced(1));
             Assert.Equal("Colours cleared from 1 element in 2 views.", Texts.ColoursCleared(1, 2));
+            Assert.Equal("No fails, but 3 elements to review.", Texts.NoFails(3, 0));
+            Assert.Equal("No fails, but 1 element could not be checked.", Texts.NoFails(0, 1));
+            Assert.Equal("No fails, but 1 element to review and 2 that could not be checked.", Texts.NoFails(1, 2));
         }
     }
 
@@ -167,4 +174,15 @@ public sealed class SpanishTests : IDisposable
 
     private static ElementFacts Facts(params (string Key, object? Value)[] values) =>
         new(1, "Doors", "Door", "L1", values.ToDictionary(v => v.Key, v => v.Value));
+}
+
+/// <summary>Outside the Spanish tests the add-in speaks English, its default.</summary>
+public sealed class DefaultLanguageTests
+{
+    [Fact]
+    public void The_default_language_is_English()
+    {
+        Assert.Equal(Language.English, Texts.Language);
+        Assert.Equal("fail", CsvReport.StatusText(Status.Fail));
+    }
 }

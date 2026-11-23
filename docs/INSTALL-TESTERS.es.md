@@ -16,7 +16,7 @@ y los informes aparecen en español; en cualquier otro idioma, en inglés.
 
 1. Cierre Revit.
 2. Haga clic derecho en `BeforeYouSend-Revit2026.zip` y elija **Extraer todo**. Abra la carpeta extraída.
-3. Haga doble clic en `install.cmd`. Una ventana negra muestra lo que hizo. Pulse cualquier tecla para cerrarla.
+3. Haga doble clic en `install.cmd`. Una ventana negra muestra lo que hizo. Presione cualquier tecla para cerrarla.
    - Si Windows dice "Windows protegió su PC", haga clic en **Más información** y luego en **Ejecutar de todas formas**.
      Si pregunta "¿Desea ejecutar este archivo?", haga clic en **Ejecutar**.
 4. Inicie Revit 2026. Revit avisa que el complemento no está firmado y pregunta si desea cargar
@@ -29,9 +29,9 @@ Ahora tiene una ficha **Before You Send** en la cinta de opciones.
 1. Cree un proyecto nuevo y vacío: **Archivo > Nuevo > Proyecto**, con una plantilla métrica
    (por ejemplo DefaultMetric).
 2. Haga clic en **Before You Send > Prueba > Crear modelo de prueba**. Dibuja un modelo pequeño con tres
-   errores puestos a propósito. Solo funciona en un proyecto vacío, así que nunca modifica su propio trabajo.
+   errores intencionales. Solo funciona en un proyecto vacío, así que nunca modifica su propio trabajo.
 3. Haga clic en **Before You Send > Revisar > Revisar modelo**. El panel de resultados debería mostrar tres fallas:
-   un muro sin clasificación de resistencia al fuego, una puerta de menos de 900 mm de ancho y un muro en el nivel equivocado.
+   un muro sin valor de Resistencia al fuego, una puerta de menos de 900 mm de ancho y un muro en el nivel equivocado.
 4. Haga clic en una fila para hacer zoom en el elemento. Pruebe **Colorear en la vista**, **Quitar colores** y **Revisar de nuevo**.
 5. Después pruébelo en uno de sus propios proyectos (en una copia, si lo prefiere).
 

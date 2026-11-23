@@ -24,7 +24,7 @@
     {
       "id": "wall-fire-rating",
       "title": "Walls have a fire rating",
-      "titleEs": "Los muros tienen clasificación de resistencia al fuego",
+      "titleEs": "Los muros tienen resistencia al fuego indicada",
       "category": "Walls",
       "type": "required",
       "property": "Fire Rating"

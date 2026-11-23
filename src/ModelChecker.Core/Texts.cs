@@ -86,8 +86,8 @@ public static class Texts
     /// <summary>How a property of rules.json is named in messages. Other names are shown as written.</summary>
     public static string Property(string key) => !IsSpanish ? key : key.ToLowerInvariant() switch
     {
-        "fire rating" => "Clasificación de resistencia al fuego",
-        "width" => "Ancho",
+        "fire rating" => "Resistencia al fuego",
+        "width" => "Anchura",
         "name" => "Nombre",
         "number" => "Número",
         _ => key,
@@ -123,7 +123,7 @@ public static class Texts
     };
 
     public static string AllPass => T("all pass", "todo correcto");
-    public static string NothingToCheck => T("nothing to check", "nada que verificar");
+    public static string NothingToCheck => T("nothing to check", "nada que revisar");
     public static string NoElementsOfThisKind => T("no elements of this kind in the model", "no hay elementos de este tipo en el modelo");
 
     /// <summary>A rule in the rule list: "Walls are on the right level (26 fail · 31 to review)".</summary>
@@ -132,10 +132,10 @@ public static class Texts
     // ---- Data checks (Checker) ------------------------------------------------------------------
 
     public static string NoSuchProperty(string property) =>
-        F("This element has no \"{0}\" property.", "Este elemento no tiene la propiedad \"{0}\".", Property(property));
+        F("This element has no \"{0}\" property.", "Este elemento no tiene el parámetro \"{0}\".", Property(property));
 
     public static string PropertyEmpty(string property) =>
-        F("\"{0}\" is empty.", "La propiedad \"{0}\" está vacía.", Property(property));
+        F("\"{0}\" is empty.", "El parámetro \"{0}\" está vacío.", Property(property));
 
     public static string PropertyValue(string property, string value) =>
         F("\"{0}\" = {1}", "\"{0}\" = {1}", Property(property), value);
@@ -143,7 +143,7 @@ public static class Texts
     public static string EmptyValue => T("(empty)", "(vacío)");
 
     public static string NoNumber(string property) =>
-        F("\"{0}\" has no number.", "La propiedad \"{0}\" no tiene un número.", Property(property));
+        F("\"{0}\" has no number.", "El parámetro \"{0}\" no tiene un valor numérico.", Property(property));
 
     public static string UnknownRuleType => T("Unknown rule type.", "Tipo de regla desconocido.");
 
@@ -168,10 +168,10 @@ public static class Texts
     public static string LevelNotFound(string level) =>
         F("The level \"{0}\" was not found in the model.", "No se encontró el nivel \"{0}\" en el modelo.", level);
 
-    public static string OnAssigned(string level) => F("On {0} as assigned.", "En {0}, según su asignación.", level);
+    public static string OnAssigned(string level) => F("On {0} as assigned.", "Está en su nivel asignado, {0}.", level);
 
     public static string Hangs(double heightMm, string level) =>
-        F("Hangs {0} down from {1}, like a soffit or bulkhead.", "Cuelga {0} desde {1}, como un plafón o una cenefa.",
+        F("Hangs {0} down from {1}, like a soffit or bulkhead.", "Cuelga {0} por debajo de {1}, como una cenefa o un descolgado de cielorraso.",
             Length(heightMm), level);
 
     /// <summary>
@@ -185,9 +185,9 @@ public static class Texts
         var args = new object?[] { assigned, home, Length(inAssignedMm), Length(heightMm), assignedStorey, Length(fromAssignedMm) };
         return fromAssignedMm >= 0
             ? F("Assigned to {0}, but it starts on {1} (only {2} of its {3} is on {4}; base {5} above {0}).",
-                "Elemento asignado a {0}, pero empieza en {1} (en {4} solo hay {2} de sus {3} de altura; base {5} por encima de {0}).", args)
+                "Elemento asignado a {0}, pero empieza en {1} (en {4} solo hay {2} de sus {3} de altura; base a {5} por encima de {0}).", args)
             : F("Assigned to {0}, but it starts on {1} (only {2} of its {3} is on {4}; base {5} below {0}).",
-                "Elemento asignado a {0}, pero empieza en {1} (en {4} solo hay {2} de sus {3} de altura; base {5} por debajo de {0}).", args);
+                "Elemento asignado a {0}, pero empieza en {1} (en {4} solo hay {2} de sus {3} de altura; base a {5} por debajo de {0}).", args);
     }
 
     /// <summary>
@@ -201,14 +201,14 @@ public static class Texts
         if (inAssignedMm == null)
             return above
                 ? F("Assigned to {0}, but no part of it is on {3}: it starts on {1} (base {4} above {0}).",
-                    "Elemento asignado a {0}, pero ninguna parte está en {3}: empieza en {1} (base {4} por encima de {0}).", args)
+                    "Elemento asignado a {0}, pero ninguna parte está en {3}: empieza en {1} (base a {4} por encima de {0}).", args)
                 : F("Assigned to {0}, but no part of it is on {3}: it starts on {1} (base {4} below {0}).",
-                    "Elemento asignado a {0}, pero ninguna parte está en {3}: empieza en {1} (base {4} por debajo de {0}).", args);
+                    "Elemento asignado a {0}, pero ninguna parte está en {3}: empieza en {1} (base a {4} por debajo de {0}).", args);
         return above
             ? F("Assigned to {0}, but only {2} of it is on {3}: it starts on {1} (base {4} above {0}).",
-                "Elemento asignado a {0}, pero en {3} solo hay {2} del elemento: empieza en {1} (base {4} por encima de {0}).", args)
+                "Elemento asignado a {0}, pero en {3} solo hay {2} del elemento: empieza en {1} (base a {4} por encima de {0}).", args)
             : F("Assigned to {0}, but only {2} of it is on {3}: it starts on {1} (base {4} below {0}).",
-                "Elemento asignado a {0}, pero en {3} solo hay {2} del elemento: empieza en {1} (base {4} por debajo de {0}).", args);
+                "Elemento asignado a {0}, pero en {3} solo hay {2} del elemento: empieza en {1} (base a {4} por debajo de {0}).", args);
     }
 
     // ---- rules.json problems (RuleSet) ----------------------------------------------------------
@@ -269,7 +269,7 @@ public static class Texts
 
     public static string TitleEsNotText(string id) =>
         F("Rule \"{0}\": \"titleEs\" must be a text value, or be left out.",
-            "Regla \"{0}\": \"titleEs\" debe ser un texto, o no incluirse.", id);
+            "Regla \"{0}\": \"titleEs\" debe ser un texto o quitarse.", id);
 
     // ---- CSV report -------------------------------------------------------------------------------
 
@@ -317,8 +317,17 @@ public static class Texts
         "{0} element failed at least one rule.", "{0} elements failed at least one rule.",
         "{0} elemento tiene al menos una falla.", "{0} elementos tienen al menos una falla.");
 
+    /// <summary>The headline when nothing failed but some elements are to review or could not be checked.</summary>
     public static string NoFails(int toReview, int unread)
     {
+        if (unread == 0)
+            return P(toReview,
+                "No fails, but {0} element to review.", "No fails, but {0} elements to review.",
+                "Sin fallas, pero hay {0} elemento por revisar.", "Sin fallas, pero hay {0} elementos por revisar.");
+        if (toReview == 0)
+            return P(unread,
+                "No fails, but {0} element could not be checked.", "No fails, but {0} elements could not be checked.",
+                "Sin fallas, pero {0} elemento no se pudo verificar.", "Sin fallas, pero {0} elementos no se pudieron verificar.");
         var args = new object?[] { toReview, unread };
         return (toReview == 1, unread == 1) switch
         {
@@ -346,14 +355,14 @@ public static class Texts
     public static string RoomsNotPlaced(int n) => P(n,
         "Left out: {0} room not placed in any plan (only in schedules).",
         "Left out: {0} rooms not placed in any plan (only in schedules).",
-        "Excluida: {0} habitación que no está colocada en ninguna vista de planta (solo en tablas de planificación).",
-        "Excluidas: {0} habitaciones que no están colocadas en ninguna vista de planta (solo en tablas de planificación).");
+        "Se excluyó {0} habitación no colocada en ninguna vista de planta (solo en tablas de planificación).",
+        "Se excluyeron {0} habitaciones no colocadas en ninguna vista de planta (solo en tablas de planificación).");
 
     public static string RoomsNotEnclosed(int n) => P(n,
         "Left out: {0} room not enclosed (no area).",
         "Left out: {0} rooms not enclosed (no area).",
-        "Excluida: {0} habitación no cerrada (sin área).",
-        "Excluidas: {0} habitaciones no cerradas (sin área).");
+        "Se excluyó {0} habitación no cerrada (sin área).",
+        "Se excluyeron {0} habitaciones no cerradas (sin área).");
 
     /// <summary>The example under a rule in the fallback summary.</summary>
     public static string Example(string element, long id, string message) =>
@@ -378,17 +387,17 @@ public static class Texts
 
     public static string TestButtonTip => T(
         "In a new, empty project: builds a small model with three planted mistakes, to try Check model on.",
-        "En un proyecto nuevo y vacío: crea un modelo pequeño con tres errores puestos a propósito, para probar Revisar modelo.");
+        "En un proyecto nuevo y vacío: crea un modelo pequeño con tres errores intencionales, para probar Revisar modelo.");
 
     // ---- Results panel (ResultsPanel) -------------------------------------------------------------
 
     public static string FirstHeadline => T("Open a project and click Check model.", "Abra un proyecto y haga clic en Revisar modelo.");
 
     public static string Checked(string model, DateTime at) =>
-        F("{0} · checked {1:HH:mm:ss}", "{0} · revisado a las {1:HH:mm:ss}", model, at);
+        F("{0} · checked {1:HH:mm:ss}", "{0} · revisado {1:HH:mm:ss}", model, at);
 
     public static string CountsNote => T("Counts are checks: one element can fail more than one rule.",
-        "Las cifras cuentan verificaciones: un mismo elemento puede fallar en más de una regla.");
+        "Las cifras cuentan resultados por regla: un mismo elemento puede no cumplir más de una regla.");
 
     public static string CheckAgain => T("Check again", "Revisar de nuevo");
     public static string CheckAgainTip => T("Run the check again after fixing", "Vuelve a ejecutar la revisión después de corregir");
@@ -510,8 +519,8 @@ public static class Texts
           "  3. One wall is assigned to {0} but stands on {1}.\n\n" +
           "Now click Check model: it should find exactly these three.",
           "Modelo de prueba creado: 5 muros, 2 puertas y 1 habitación en {0}.\n\n" +
-          "Tres errores puestos a propósito:\n" +
-          "  1. El muro oeste no tiene clasificación de resistencia al fuego.\n" +
+          "Tres errores intencionales:\n" +
+          "  1. El muro oeste no tiene Resistencia al fuego.\n" +
           "  2. Una puerta mide 762 mm de ancho (mínimo 900).\n" +
           "  3. Un muro está asignado a {0}, pero está sobre {1}.\n\n" +
           "Ahora haga clic en Revisar modelo: debería encontrar exactamente estos tres.",
@@ -521,15 +530,15 @@ public static class Texts
 
     public static string NoFireRatingAccepted => T(
         "The rated wall type did not accept a fire rating, so all walls will fail that rule.",
-        "El tipo de muro con clasificación no aceptó una clasificación de resistencia al fuego, así que todos los muros fallarán en esa regla.");
+        "El tipo de muro con resistencia al fuego no aceptó un valor de Resistencia al fuego, así que ningún muro cumplirá esa regla.");
 
     public static string NoWidthAccepted => T(
         "This door family did not accept new widths, so the door-width result may differ.",
         "Esta familia de puertas no aceptó anchos nuevos, así que el resultado del ancho de puerta puede ser distinto.");
 
     /// <summary>Names of what the test model adds to the project.</summary>
-    public static string TestWallRated => T("BYS wall 200 - rated", "BYS muro 200 - con clasificación");
-    public static string TestWallUnrated => T("BYS wall 200 - no rating", "BYS muro 200 - sin clasificación");
+    public static string TestWallRated => T("BYS wall 200 - rated", "BYS muro 200 - con RF");
+    public static string TestWallUnrated => T("BYS wall 200 - no rating", "BYS muro 200 - sin RF");
     public static string TestDoorWide => T("BYS door 915 x 2100", "BYS puerta 915 x 2100");
     public static string TestDoorNarrow => T("BYS door 762 x 2100", "BYS puerta 762 x 2100");
     public static string TestRoomName => T("Studio", "Estudio");
