@@ -1,9 +1,13 @@
-# Builds Before You Send and installs it for Revit 2026 (current Windows user only).
+# Builds Before You Send and installs it for Revit 2026 (current Windows user only). For development.
+# Testers do not need this: they use the zip made by scripts\package.ps1.
 # Usage, from the repository folder:  powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+# -Target is for testing the script: it installs into another folder instead of Revit's Addins folder.
+param(
+    [string]$Target = (Join-Path $env:APPDATA 'Autodesk\Revit\Addins\2026')
+)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-$addins = Join-Path $env:APPDATA 'Autodesk\Revit\Addins\2026'
-$target = Join-Path $addins 'BeforeYouSend'
+$addins = $Target
 
 if (Get-Process Revit -ErrorAction SilentlyContinue) {
     Write-Host 'Revit is open. Close Revit first, then run this again.' -ForegroundColor Yellow
@@ -22,10 +26,10 @@ if (Test-Path $old) {
     Write-Host 'Removed the earlier "Model Checker" install.'
 }
 
-$out = Join-Path $repo 'src\ModelChecker.Revit\bin\Release\net10.0-windows'
-New-Item -ItemType Directory -Force $target | Out-Null
-Copy-Item (Join-Path $out '*') $target -Recurse -Force
-Copy-Item (Join-Path $repo 'src\ModelChecker.Revit\BeforeYouSend.addin') $addins -Force
-
-Write-Host "Installed to $target" -ForegroundColor Green
-Write-Host 'Start Revit. The first time, Revit asks whether to load "Before You Send": choose "Always Load".'
+# The same copy step testers use, so an edited rules.json is kept here too.
+$copy = @{}
+if ($PSBoundParameters.ContainsKey('Target')) { $copy.Target = $Target }
+& (Join-Path $PSScriptRoot 'tester\install.ps1') @copy `
+    -PluginFolder (Join-Path $repo 'src\ModelChecker.Revit\bin\Release\net8.0-windows') `
+    -AddinFile (Join-Path $repo 'src\ModelChecker.Revit\BeforeYouSend.addin')
+exit $LASTEXITCODE

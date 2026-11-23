@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tells Revit to load the plugin. scripts/install.ps1 copies this file to
+<!-- Tells Revit 2026 to load the plugin. The install scripts copy this file to
      %APPDATA%\Autodesk\Revit\Addins\2026\ and the plugin files to the BeforeYouSend folder beside it. -->
 <RevitAddIns>
   <AddIn Type="Application">

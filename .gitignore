@@ -13,3 +13,6 @@ backup/
 
 # Private notes, never published
 .private/
+
+# Tester package made by scripts/package.ps1
+dist/
