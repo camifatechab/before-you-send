@@ -172,6 +172,21 @@ public sealed class SpanishTests : IDisposable
         Assert.All(Shipped.Rules, r => Assert.False(string.IsNullOrWhiteSpace(r.TitleEs)));
     }
 
+    [Fact]
+    public void Views_not_cleared_read_well_in_both_languages()
+    {
+        using (Texts.Use(Language.English))
+        {
+            Assert.StartsWith("1 view could not be cleared", Texts.ViewsNotCleared(1));
+            Assert.StartsWith("3 views could not be cleared", Texts.ViewsNotCleared(3));
+        }
+        using (Texts.Use(Language.Spanish))
+        {
+            Assert.StartsWith("No se pudieron quitar los colores de 1 vista ", Texts.ViewsNotCleared(1));
+            Assert.StartsWith("No se pudieron quitar los colores de 3 vistas ", Texts.ViewsNotCleared(3));
+        }
+    }
+
     private static ElementFacts Facts(params (string Key, object? Value)[] values) =>
         new(1, "Doors", "Door", "L1", values.ToDictionary(v => v.Key, v => v.Value));
 }
