@@ -1,6 +1,7 @@
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
+using ModelChecker.Core;
 
 namespace ModelChecker.Revit;
 
@@ -11,7 +12,7 @@ namespace ModelChecker.Revit;
 [Transaction(TransactionMode.ReadOnly)]
 public class CheckModelCommand : IExternalCommand
 {
-    public const string StoppedTitle = "Check stopped";
+    public static string StoppedTitle => Texts.CheckStoppedTitle;
 
     public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
     {
@@ -31,7 +32,7 @@ public class CheckModelCommand : IExternalCommand
         catch (Exception ex)
         {
             // Never show Revit's raw error window: say what happened in plain words. The check only reads the model.
-            TaskDialog.Show(StoppedTitle, "Something went wrong while checking, so the check stopped. Your model was not changed.\n\n" + ex.Message);
+            TaskDialog.Show(StoppedTitle, Texts.CheckCrashed(ex.Message));
             return Result.Failed;
         }
     }

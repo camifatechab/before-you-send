@@ -53,7 +53,7 @@ public static class ResultsPanel
         }
         catch (Exception)
         {
-            var dialog = new TaskDialog("Results")
+            var dialog = new TaskDialog(Texts.ResultsTitle)
             {
                 MainInstruction = outcome.Headline,
                 MainContent = outcome.SummaryText,
@@ -123,18 +123,19 @@ public sealed class ResultsPage : Page
     /// <summary>
     /// Each result takes two lines: status, element and level on the first, the problem underneath
     /// (wrapped, so the narrow panel never needs scrolling sideways), and the rule in small grey text
-    /// when all rules are listed together.
+    /// when all rules are listed together. STATUS_WIDTH is the status column, sized to the longest
+    /// status word of the language (Spanish words are longer), and the lines below are indented by it.
     /// </summary>
     private const string RowTemplate = """
         <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
           <StackPanel Margin="0,4,0,4">
             <DockPanel>
-              <TextBlock DockPanel.Dock="Left" Width="84" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold"/>
+              <TextBlock DockPanel.Dock="Left" Width="STATUS_WIDTH" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"/>
               <TextBlock DockPanel.Dock="Right" Margin="8,0,0,0" MaxWidth="90" Text="{Binding Level}" Foreground="#666666" TextTrimming="CharacterEllipsis" ToolTip="{Binding Level}"/>
               <TextBlock Text="{Binding Element}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Element}"/>
             </DockPanel>
-            <TextBlock Margin="84,1,0,0" Text="{Binding Message}" TextWrapping="Wrap"/>
-            <TextBlock Margin="84,1,0,0" Text="{Binding Rule}" Foreground="#777777" FontSize="11" TextWrapping="Wrap" Visibility="{Binding RuleVisibility}"/>
+            <TextBlock Margin="STATUS_WIDTH,1,0,0" Text="{Binding Message}" TextWrapping="Wrap"/>
+            <TextBlock Margin="STATUS_WIDTH,1,0,0" Text="{Binding Rule}" Foreground="#777777" FontSize="11" TextWrapping="Wrap" Visibility="{Binding RuleVisibility}"/>
           </StackPanel>
         </DataTemplate>
         """;
@@ -150,10 +151,10 @@ public sealed class ResultsPage : Page
     public sealed record RuleChoice(string? Id, string Label);
 
     private readonly TextBlock title = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, Text = "Before You Send" };
-    private readonly TextBlock headline = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Text = "Open a project and click Check model." };
+    private readonly TextBlock headline = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Text = Texts.FirstHeadline };
     private readonly TextBlock meta = new() { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap };
     private readonly ComboBox ruleChoice = new() { Margin = new Thickness(0, 2, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private readonly TextBlock countsNote = new() { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap, Text = "Counts are checks: one element can fail more than one rule." };
+    private readonly TextBlock countsNote = new() { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap, Text = Texts.CountsNote };
     private readonly CheckBox showFail = new() { IsChecked = true, Margin = new Thickness(0, 0, 10, 0) };
     private readonly CheckBox showReview = new() { IsChecked = true, Margin = new Thickness(0, 0, 10, 0) };
     private readonly CheckBox showUnread = new() { IsChecked = false, Margin = new Thickness(0, 0, 10, 0) };
@@ -170,13 +171,13 @@ public sealed class ResultsPage : Page
         Title = "Before You Send";
 
         var buttons = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-        buttons.Children.Add(MakeButton("Check again", "Run the check again after fixing", ResultsPanel.RequestRecheck));
-        buttons.Children.Add(MakeButton("Colour in view", "Fail = red, to review = yellow, in the active view. Only the chosen rule is coloured.", () => ResultsPanel.RequestColours(true)));
-        buttons.Children.Add(MakeButton("Clear colours", "Put back the colours the elements had before, in every view that was coloured", () => ResultsPanel.RequestColours(false)));
-        openReport = MakeButton("Open report", "Open the full report of this check in Excel", OpenReport);
+        buttons.Children.Add(MakeButton(Texts.CheckAgain, Texts.CheckAgainTip, ResultsPanel.RequestRecheck));
+        buttons.Children.Add(MakeButton(Texts.ColourInView, Texts.ColourInViewTip, () => ResultsPanel.RequestColours(true)));
+        buttons.Children.Add(MakeButton(Texts.ClearColours, Texts.ClearColoursTip, () => ResultsPanel.RequestColours(false)));
+        openReport = MakeButton(Texts.OpenReport, Texts.OpenReportTip, OpenReport);
         buttons.Children.Add(openReport);
 
-        var ruleLabel = new TextBlock { Text = "Rule", Foreground = Grey, FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
+        var ruleLabel = new TextBlock { Text = Texts.RuleLabelCaption, Foreground = Grey, FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
         ruleChoice.ItemTemplate = (DataTemplate)XamlReader.Parse(RuleTemplate);
         ruleChoice.SelectionChanged += (_, _) =>
         {
@@ -191,7 +192,8 @@ public sealed class ResultsPage : Page
             filters.Children.Add(box);
         }
 
-        list.ItemTemplate = (DataTemplate)XamlReader.Parse(RowTemplate);
+        var statusWidth = StatusColumnWidth().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        list.ItemTemplate = (DataTemplate)XamlReader.Parse(RowTemplate.Replace("STATUS_WIDTH", statusWidth));
         list.SelectionMode = SelectionMode.Single;
         list.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
@@ -209,7 +211,7 @@ public sealed class ResultsPage : Page
                 ResultsPanel.RequestZoom(row.Id);
         };
 
-        var hint = new TextBlock { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap, Text = "Click a row to select the element and zoom to it." };
+        var hint = new TextBlock { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap, Text = Texts.RowHint };
 
         var top = new StackPanel { Margin = new Thickness(10, 10, 10, 0) };
         top.Children.Add(title);
@@ -246,7 +248,7 @@ public sealed class ResultsPage : Page
         outcome = result;
         headline.Text = result.Headline;
         headline.Foreground = result.FailingCount > 0 ? Red : Brushes.Black;
-        meta.Text = $"{result.ModelTitle} · checked {result.CheckedAt:HH:mm:ss}" +
+        meta.Text = Texts.Checked(result.ModelTitle, result.CheckedAt) +
                     (result.ReportPath == null ? " · " + result.ReportNote : "");
         openReport.IsEnabled = result.ReportPath != null;
         RebuildRules();
@@ -264,9 +266,9 @@ public sealed class ResultsPage : Page
         ruleChoice.Items.Clear();
 
         var summary = outcome?.Summary ?? Array.Empty<RuleSummary>();
-        var total = new RuleSummary(new Rule("", "All rules", "", RuleType.Required, "", null, null),
+        var total = new RuleSummary(new Rule("", Texts.AllRules, "", RuleType.Required, "", null, null),
             summary.Sum(s => s.Pass), summary.Sum(s => s.Warning), summary.Sum(s => s.Fail), summary.Sum(s => s.CannotCheck));
-        ruleChoice.Items.Add(new RuleChoice(null, outcome == null ? "All rules" : ResultList.RuleLabel(total)));
+        ruleChoice.Items.Add(new RuleChoice(null, outcome == null ? Texts.AllRules : ResultList.RuleLabel(total)));
         foreach (var s in summary)
             ruleChoice.Items.Add(new RuleChoice(s.Rule.Id, ResultList.RuleLabel(s)));
 
@@ -286,10 +288,10 @@ public sealed class ResultsPage : Page
     private void UpdateFilterLabels(IReadOnlyDictionary<Status, int> counts)
     {
         int Count(Status s) => counts.TryGetValue(s, out var n) ? n : 0;
-        showFail.Content = $"Fail ({Count(Status.Fail)})";
-        showReview.Content = $"To review ({Count(Status.Warning)})";
-        showUnread.Content = $"Cannot check ({Count(Status.CannotCheck)})";
-        showPass.Content = $"Pass ({Count(Status.Pass)})";
+        showFail.Content = Texts.Filter(Status.Fail, Count(Status.Fail));
+        showReview.Content = Texts.Filter(Status.Warning, Count(Status.Warning));
+        showUnread.Content = Texts.Filter(Status.CannotCheck, Count(Status.CannotCheck));
+        showPass.Content = Texts.Filter(Status.Pass, Count(Status.Pass));
     }
 
     private void Refresh()
@@ -326,7 +328,7 @@ public sealed class ResultsPage : Page
         empty.Text = outcome == null
             ? "" // the headline already says what to do
             : rows.Count == 0
-                ? (outcome.Results.Count == 0 ? "Nothing was checked in this model." : "Nothing to show. Tick more boxes above, or choose another rule.")
+                ? (outcome.Results.Count == 0 ? Texts.NothingCheckedInModel : Texts.NothingToShow)
                 : "";
         empty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         list.Visibility = rows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -350,7 +352,7 @@ public sealed class ResultsPage : Page
         }
         catch (Exception ex)
         {
-            TaskDialog.Show("Report", "The report could not be opened: " + ex.Message + "\n\n" + path);
+            TaskDialog.Show(Texts.ReportTitle, Texts.ReportNotOpened(ex.Message, path));
         }
     }
 
@@ -364,6 +366,20 @@ public sealed class ResultsPage : Page
                 return exe.Trim('"');
         }
         return null;
+    }
+
+    /// <summary>
+    /// The status column's width: the longest status word of the language in the row's semibold font,
+    /// plus a gap, and never narrower than the 84 px the English words were designed for.
+    /// </summary>
+    internal static double StatusColumnWidth()
+    {
+        var typeface = new Typeface(SystemFonts.MessageFontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+        var widest = Enum.GetValues<Status>()
+            .Select(s => new FormattedText(Texts.StatusWord(s), System.Globalization.CultureInfo.CurrentUICulture,
+                FlowDirection.LeftToRight, typeface, SystemFonts.MessageFontSize, Brushes.Black, 1.0).WidthIncludingTrailingWhitespace)
+            .Max();
+        return Math.Max(84, Math.Ceiling(widest + 10));
     }
 
     private static Button MakeButton(string text, string tip, Action onClick)
