@@ -56,7 +56,8 @@ public static class CheckRunner
             };
         }
 
-        var facts = RevitFacts.Collect(doc, rules);
+        var collected = RevitFacts.Collect(doc, rules);
+        var facts = collected.Facts;
         var levels = RevitFacts.CollectLevels(doc);
         var results = Checker.Run(rules, facts, levels);
         var summary = Checker.Summarise(rules, results);
@@ -70,13 +71,17 @@ public static class CheckRunner
         var toReview = results.Where(r => r.Status == Status.Warning).Select(r => r.ElementId).Distinct().Count();
         var unread = results.Where(r => r.Status == Status.CannotCheck).Select(r => r.ElementId).Distinct().Count();
 
+        var unsupported = UnsupportedCategories(rules);
+        var notes = Notes(unsupported, collected.RoomsNotPlaced, collected.RoomsNotEnclosed);
+        var headline = Headline(summary.Sum(s => s.Total), failing.Count, toReview, unread, unsupported.Count > 0);
+
         return new CheckOutcome
         {
             ModelTitle = doc.Title,
             Results = results,
             Summary = summary,
-            Headline = Headline(summary.Sum(s => s.Total), failing.Count, toReview, unread),
-            SummaryText = SummaryText(rules, summary, results),
+            Headline = notes.Count == 0 ? headline : headline + "\n" + string.Join("\n", notes),
+            SummaryText = SummaryText(summary, results, notes),
             ReportNote = reportNote,
             ReportPath = reportPath,
             FailingCount = failing.Count,
@@ -95,10 +100,12 @@ public static class CheckRunner
     }
 
     /// <summary>The one-line verdict. "No problems found" is only said when everything was checked and passed.</summary>
-    private static string Headline(int checkedCount, int failing, int toReview, int unread)
+    private static string Headline(int checkedCount, int failing, int toReview, int unread, bool anyUnsupported)
     {
         if (checkedCount == 0)
-            return "Nothing was checked: the model has no elements that the rules apply to.";
+            return anyUnsupported
+                ? "Nothing was checked."
+                : "Nothing was checked: the model has no elements that the rules apply to.";
         if (failing > 0)
             return $"{failing} element{(failing == 1 ? "" : "s")} failed at least one rule.";
         if (toReview > 0 || unread > 0)
@@ -106,8 +113,33 @@ public static class CheckRunner
         return "No problems found.";
     }
 
+    /// <summary>Rule categories in rules.json that this plugin cannot read, as written there.</summary>
+    private static List<string> UnsupportedCategories(RuleSet rules) =>
+        rules.Rules.Select(r => r.Category)
+            .Where(c => !RevitFacts.Categories.ContainsKey(c))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>
+    /// What was left out of the check and why, shown under the headline: rules whose category is not
+    /// supported, and rooms that could not be graded.
+    /// </summary>
+    private static List<string> Notes(IReadOnlyList<string> unsupported, int roomsNotPlaced, int roomsNotEnclosed)
+    {
+        var notes = new List<string>();
+        if (unsupported.Count > 0)
+            notes.Add("Not checked, category not supported: " + string.Join(", ", unsupported.Select(c => $"\"{c}\"")) +
+                      ". Use " + string.Join(", ", RevitFacts.Categories.Keys) +
+                      " (these English names work in any Revit language).");
+        if (roomsNotPlaced > 0)
+            notes.Add($"Left out: {roomsNotPlaced} room{(roomsNotPlaced == 1 ? "" : "s")} not placed in any plan (only in schedules).");
+        if (roomsNotEnclosed > 0)
+            notes.Add($"Left out: {roomsNotEnclosed} room{(roomsNotEnclosed == 1 ? "" : "s")} not enclosed (no area).");
+        return notes;
+    }
+
     /// <summary>Per-rule counts with one example each (used if the panel cannot be shown).</summary>
-    private static string SummaryText(RuleSet rules, IReadOnlyList<RuleSummary> summary, IReadOnlyList<CheckResult> results)
+    private static string SummaryText(IReadOnlyList<RuleSummary> summary, IReadOnlyList<CheckResult> results,
+        IReadOnlyList<string> notes)
     {
         var text = new StringBuilder();
         foreach (var s in summary)
@@ -120,11 +152,12 @@ public static class CheckRunner
                 text.AppendLine($"    e.g. {example.ElementName} (id {example.ElementId}): {example.Message}");
         }
 
-        var unsupported = rules.Rules.Select(r => r.Category)
-            .Where(c => !RevitFacts.Categories.ContainsKey(c))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (unsupported.Count > 0)
-            text.AppendLine().AppendLine("Not checked (category not supported yet): " + string.Join(", ", unsupported));
+        if (notes.Count > 0)
+        {
+            text.AppendLine();
+            foreach (var note in notes)
+                text.AppendLine(note);
+        }
         return text.ToString().TrimEnd();
     }
 
