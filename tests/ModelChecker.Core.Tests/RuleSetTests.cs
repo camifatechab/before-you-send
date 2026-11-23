@@ -107,6 +107,27 @@ public class RuleSetTests
         Assert.Single(RuleSet.Load(json).Rules);
     }
 
+    [Theory]
+    [InlineData("\"type\": \"required\", \"property\": \"Name\"")]
+    [InlineData("\"type\": \"level\"")]
+    public void A_Spanish_title_is_allowed_on_any_rule(string type)
+    {
+        var json = $$"""{ "rules": [ { "id": "x", "title": "X", "titleEs": " Equis ", "category": "Walls", {{type}} } ] }""";
+        var rule = RuleSet.Load(json).Rules.Single();
+        Assert.Equal("Equis", rule.TitleEs);
+        Assert.Equal("X", rule.DisplayTitle); // English unless the add-in runs in Spanish
+    }
+
+    [Fact]
+    public void An_empty_Spanish_title_is_refused()
+    {
+        const string json = """
+            { "rules": [ { "id": "x", "title": "X", "titleEs": "", "category": "Walls", "type": "required", "property": "Name" } ] }
+            """;
+        var ex = Assert.Throws<RulesException>(() => RuleSet.Load(json));
+        Assert.Contains("\"titleEs\"", ex.Message);
+    }
+
     [Fact]
     public void Duplicate_ids_are_reported()
     {

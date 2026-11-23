@@ -3,6 +3,9 @@
 Before You Send is a small Revit add-in that checks a model before you send it to someone else.
 Thank you for testing it.
 
+The add-in follows Revit's language: when Revit runs in Spanish, the buttons, the panel, the messages
+and the reports are in Spanish; in any other language, they are in English.
+
 ## What you need
 
 - Windows with **Revit 2026** (any 2026 update). It does not work in Revit 2024, 2025 or 2027:
@@ -43,6 +46,10 @@ The limits are in `rules.json`, in
 `%APPDATA%\Autodesk\Revit\Addins\2026\BeforeYouSend` (paste that into the File Explorer address bar).
 If you change it and later install a new version, your `rules.json` is kept and the new default is
 saved beside it as `rules.default.json`.
+
+Levels whose name contains one of the words in `ignoreLevels` (for example Parapet or Pretil) are not
+counted as floors. The match ignores upper and lower case and also finds the word inside longer names,
+so choose specific words.
 
 ## Uninstall
 

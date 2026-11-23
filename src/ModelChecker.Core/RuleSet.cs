@@ -22,6 +22,7 @@ public enum RuleType
 /// treated as floors, even if Revit marks them as a building storey. The user decides, because level
 /// names differ from project to project.
 /// </param>
+/// <param name="TitleEs">The title in Spanish ("titleEs" in rules.json), shown when Revit runs in Spanish.</param>
 public sealed record Rule(
     string Id,
     string Title,
@@ -32,7 +33,12 @@ public sealed record Rule(
     string? Unit,
     double Tolerance = 0,
     double MinStoreyHeight = LevelCheck.DefaultMinStoreyHeight,
-    IReadOnlyList<string>? IgnoreLevels = null);
+    IReadOnlyList<string>? IgnoreLevels = null,
+    string? TitleEs = null)
+{
+    /// <summary>The title in the add-in's language (falls back to <see cref="Title"/>).</summary>
+    public string DisplayTitle => Texts.RuleTitle(this);
+}
 
 /// <summary>Thrown when rules.json cannot be used. The message is written for the user.</summary>
 public sealed class RulesException(string message) : Exception(message);
@@ -43,8 +49,11 @@ public sealed class RuleSet
     /// <summary>Used when a level rule gives no tolerance: floors and walls often start a little below their level.</summary>
     public const double DefaultLevelTolerance = 300;
 
-    /// <summary>Fields every rule may have. "note" is free text for the person editing the file.</summary>
-    private static readonly string[] CommonFields = { "id", "title", "category", "type", "note" };
+    /// <summary>
+    /// Fields every rule may have. "titleEs" is the title in Spanish (optional); "note" is free text
+    /// for the person editing the file.
+    /// </summary>
+    private static readonly string[] CommonFields = { "id", "title", "titleEs", "category", "type", "note" };
 
     private static readonly Dictionary<RuleType, string[]> TypeFields = new()
     {
@@ -60,7 +69,7 @@ public sealed class RuleSet
     public static RuleSet LoadFile(string path)
     {
         if (!File.Exists(path))
-            throw new RulesException($"The rules file was not found: {path}");
+            throw new RulesException(Texts.RulesFileNotFound(path));
         string json;
         try
         {
@@ -68,7 +77,7 @@ public sealed class RuleSet
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new RulesException($"The rules file could not be opened (is it open in another program?): {ex.Message}");
+            throw new RulesException(Texts.RulesFileLocked(ex.Message));
         }
         return Load(json);
     }
@@ -87,8 +96,7 @@ public sealed class RuleSet
         }
         catch (JsonException ex)
         {
-            var line = ex.LineNumber is long n ? $" near line {n + 1}" : "";
-            throw new RulesException($"rules.json is not valid JSON{line}. Check for a missing comma, quote or bracket.");
+            throw new RulesException(Texts.NotJson(ex.LineNumber is long n ? n + 1 : null));
         }
 
         using (doc)
@@ -96,7 +104,7 @@ public sealed class RuleSet
             if (doc.RootElement.ValueKind != JsonValueKind.Object
                 || !doc.RootElement.TryGetProperty("rules", out var list)
                 || list.ValueKind != JsonValueKind.Array)
-                throw new RulesException("rules.json must contain a \"rules\" list.");
+                throw new RulesException(Texts.NoRulesList);
 
             var rules = new List<Rule>();
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -106,12 +114,12 @@ public sealed class RuleSet
                 index++;
                 var rule = ReadRule(item, index);
                 if (!ids.Add(rule.Id))
-                    throw new RulesException($"Rule {index}: the id \"{rule.Id}\" is used twice.");
+                    throw new RulesException(Texts.IdUsedTwice(index, rule.Id));
                 rules.Add(rule);
             }
 
             if (rules.Count == 0)
-                throw new RulesException("rules.json has no rules.");
+                throw new RulesException(Texts.NoRules);
             return new RuleSet(rules);
         }
     }
@@ -119,7 +127,7 @@ public sealed class RuleSet
     private static Rule ReadRule(JsonElement item, int index)
     {
         if (item.ValueKind != JsonValueKind.Object)
-            throw new RulesException($"Rule {index} is not an object.");
+            throw new RulesException(Texts.RuleNotObject(index));
 
         // A wrongly capitalised field (e.g. "ignorelevels") would otherwise be skipped without a word.
         var known = CommonFields.Concat(TypeFields.Values.SelectMany(f => f)).Distinct().ToList();
@@ -127,14 +135,14 @@ public sealed class RuleSet
         {
             var match = known.FirstOrDefault(k => string.Equals(k, field, StringComparison.OrdinalIgnoreCase));
             if (match != null && match != field)
-                throw new RulesException($"Rule {index}: unknown field \"{field}\". Did you mean \"{match}\"? Field names are case-sensitive.");
+                throw new RulesException(Texts.WrongCase(index, field, match));
         }
 
         string Text(string name)
         {
             if (!item.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.String
                 || string.IsNullOrWhiteSpace(v.GetString()))
-                throw new RulesException($"Rule {index} needs a \"{name}\" text value.");
+                throw new RulesException(Texts.NeedsText(index, name));
             return v.GetString()!.Trim();
         }
 
@@ -143,13 +151,20 @@ public sealed class RuleSet
         var category = Text("category");
         var typeText = Text("type");
 
+        string? titleEs = null;
+        if (item.TryGetProperty("titleEs", out var es))
+        {
+            if (es.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(es.GetString()))
+                throw new RulesException(Texts.TitleEsNotText(id));
+            titleEs = es.GetString()!.Trim();
+        }
+
         var type = typeText.ToLowerInvariant() switch
         {
             "required" => RuleType.Required,
             "minimum" => RuleType.Minimum,
             "level" => RuleType.Level,
-            _ => throw new RulesException(
-                $"Rule \"{id}\": unknown type \"{typeText}\". Use \"required\", \"minimum\" or \"level\"."),
+            _ => throw new RulesException(Texts.UnknownType(id, typeText)),
         };
 
         // A misspelled field (e.g. "tolerence") would silently fall back to the default value.
@@ -157,8 +172,7 @@ public sealed class RuleSet
         foreach (var field in item.EnumerateObject().Select(p => p.Name))
         {
             if (!allowed.Contains(field))
-                throw new RulesException(
-                    $"Rule \"{id}\": unknown field \"{field}\". A {typeText.ToLowerInvariant()} rule can only have: {string.Join(", ", allowed)}.");
+                throw new RulesException(Texts.UnknownField(id, field, typeText.ToLowerInvariant(), string.Join(", ", allowed)));
         }
 
         if (type == RuleType.Level)
@@ -167,7 +181,7 @@ public sealed class RuleSet
             if (item.TryGetProperty("tolerance", out var t))
             {
                 if (t.ValueKind != JsonValueKind.Number || t.GetDouble() < 0)
-                    throw new RulesException($"Rule \"{id}\": \"tolerance\" must be a number of millimetres, 0 or more.");
+                    throw new RulesException(Texts.NotMillimetres(id, "tolerance"));
                 tolerance = t.GetDouble();
             }
 
@@ -175,7 +189,7 @@ public sealed class RuleSet
             if (item.TryGetProperty("minStoreyHeight", out var h))
             {
                 if (h.ValueKind != JsonValueKind.Number || h.GetDouble() < 0)
-                    throw new RulesException($"Rule \"{id}\": \"minStoreyHeight\" must be a number of millimetres, 0 or more.");
+                    throw new RulesException(Texts.NotMillimetres(id, "minStoreyHeight"));
                 minStorey = h.GetDouble();
             }
             var ignore = new List<string>();
@@ -183,10 +197,10 @@ public sealed class RuleSet
             {
                 if (ig.ValueKind != JsonValueKind.Array
                     || ig.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(x.GetString())))
-                    throw new RulesException($"Rule \"{id}\": \"ignoreLevels\" must be a list of words, e.g. [\"Parapet\"].");
+                    throw new RulesException(Texts.NotWordList(id));
                 ignore.AddRange(ig.EnumerateArray().Select(x => x.GetString()!.Trim()));
             }
-            return new Rule(id, title, category, type, "", null, "mm", tolerance, minStorey, ignore);
+            return new Rule(id, title, category, type, "", null, "mm", tolerance, minStorey, ignore, titleEs);
         }
 
         var property = Text("property");
@@ -195,16 +209,16 @@ public sealed class RuleSet
         if (type == RuleType.Minimum)
         {
             if (!item.TryGetProperty("min", out var m) || m.ValueKind != JsonValueKind.Number)
-                throw new RulesException($"Rule \"{id}\": a minimum rule needs a \"min\" number.");
+                throw new RulesException(Texts.NeedsMin(id));
             min = m.GetDouble();
 
             unit = item.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String
                 ? u.GetString()
                 : "mm";
             if (!string.Equals(unit, "mm", StringComparison.OrdinalIgnoreCase))
-                throw new RulesException($"Rule \"{id}\": only \"mm\" is supported as a unit for now.");
+                throw new RulesException(Texts.OnlyMillimetres(id));
         }
 
-        return new Rule(id, title, category, type, property, min, unit);
+        return new Rule(id, title, category, type, property, min, unit, TitleEs: titleEs);
     }
 }

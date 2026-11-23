@@ -22,6 +22,7 @@ foreach ($name in 'ModelChecker.Revit.dll', 'ModelChecker.Core.dll', 'ModelCheck
 Copy-Item (Join-Path $repo 'src\ModelChecker.Revit\BeforeYouSend.addin') $stage
 Copy-Item (Join-Path $PSScriptRoot 'tester\*') $stage
 Copy-Item (Join-Path $repo 'docs\INSTALL-TESTERS.md') $stage
+Copy-Item (Join-Path $repo 'docs\INSTALL-TESTERS.es.md') $stage
 
 # Entries are added one by one with '/' in their paths: Windows PowerShell's Compress-Archive
 # and ZipFile.CreateFromDirectory write '\', which some unzip tools do not read as folders.

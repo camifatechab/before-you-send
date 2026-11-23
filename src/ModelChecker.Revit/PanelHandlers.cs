@@ -17,12 +17,12 @@ internal static class PanelGuard
         var latest = ResultsPanel.Latest;
         if (uidoc == null || latest == null)
         {
-            TaskDialog.Show(Title, "Open a project and click Check model first.");
+            TaskDialog.Show(Title, Texts.CheckFirst);
             return null;
         }
         if (uidoc.Document.Title != latest.ModelTitle)
         {
-            TaskDialog.Show(Title, $"These results belong to \"{latest.ModelTitle}\". Click Check again to check \"{uidoc.Document.Title}\".");
+            TaskDialog.Show(Title, Texts.OtherModel(latest.ModelTitle, uidoc.Document.Title));
             return null;
         }
         return uidoc;
@@ -45,7 +45,7 @@ public sealed class ZoomHandler : IExternalEventHandler
             var id = new ElementId(ElementId);
             if (uidoc.Document.GetElement(id) == null)
             {
-                TaskDialog.Show(PanelGuard.Title, "This element no longer exists. Click Check again to refresh the list.");
+                TaskDialog.Show(PanelGuard.Title, Texts.ElementGone);
                 return;
             }
 
@@ -55,12 +55,11 @@ public sealed class ZoomHandler : IExternalEventHandler
         }
         catch (Exception ex)
         {
-            TaskDialog.Show(PanelGuard.Title,
-                "Revit could not select or zoom to this element. Open a plan, section or 3D view where it is visible.\n\n" + ex.Message);
+            TaskDialog.Show(PanelGuard.Title, Texts.CannotZoom(ex.Message));
         }
     }
 
-    public string GetName() => "Before You Send: zoom to element";
+    public string GetName() => Texts.ZoomActionName;
 }
 
 /// <summary>Check again from the panel. Views that still show the colours are updated to the new results.</summary>
@@ -85,11 +84,11 @@ public sealed class RecheckHandler : IExternalEventHandler
         }
         catch (Exception ex)
         {
-            TaskDialog.Show(CheckModelCommand.StoppedTitle, "Something went wrong while checking, so the check stopped. Your model was not changed.\n\n" + ex.Message);
+            TaskDialog.Show(CheckModelCommand.StoppedTitle, Texts.CheckCrashed(ex.Message));
         }
     }
 
-    public string GetName() => "Before You Send: check again";
+    public string GetName() => Texts.RecheckActionName;
 }
 
 /// <summary>
@@ -105,7 +104,7 @@ public sealed class ColourHandler : IExternalEventHandler
     private static readonly RevitColor FailColour = new(220, 38, 38);
     private static readonly RevitColor ReviewColour = new(234, 179, 8);
 
-    private const string NotChanged = "The colours could not be changed (this view may be owned by another user). Nothing was changed.";
+    private static string NotChanged => Texts.ColoursNotChanged;
 
     /// <summary>Original overrides per project + view, then per element id.</summary>
     private static readonly Dictionary<string, Dictionary<long, OverrideGraphicSettings>> Saved = new();
@@ -130,18 +129,18 @@ public sealed class ColourHandler : IExternalEventHandler
             // Clearing does not use the results, so it works in any open project.
             if (app.ActiveUIDocument == null)
             {
-                TaskDialog.Show(PanelGuard.Title, "Open a project first.");
+                TaskDialog.Show(PanelGuard.Title, Texts.OpenProjectFirst);
                 return;
             }
             Colour(app.ActiveUIDocument, apply: false, null);
         }
         catch (Exception ex)
         {
-            TaskDialog.Show(PanelGuard.Title, "The colours could not be changed.\n\n" + ex.Message);
+            TaskDialog.Show(PanelGuard.Title, Texts.ColoursFailed(ex.Message));
         }
     }
 
-    public string GetName() => "Before You Send: colour results";
+    public string GetName() => Texts.ColourActionName;
 
     /// <summary>
     /// Whether this plugin has coloured this view and the view still shows the colours on at least one
@@ -178,10 +177,10 @@ public sealed class ColourHandler : IExternalEventHandler
         var view = doc.ActiveView;
         if (!view.AreGraphicsOverridesAllowed())
         {
-            TaskDialog.Show(PanelGuard.Title, "This view cannot show colours. Open a plan, section or 3D view and try again.");
+            TaskDialog.Show(PanelGuard.Title, Texts.ViewCannotShowColours);
             return;
         }
-        PaintViews(uidoc, new List<View> { view }, ruleId, "Before You Send: colour results");
+        PaintViews(uidoc, new List<View> { view }, ruleId, Texts.UndoColour);
     }
 
     /// <summary>After Check again: updates the colours in every view of this project that still shows them.</summary>
@@ -197,7 +196,7 @@ public sealed class ColourHandler : IExternalEventHandler
                 views.Add(v);
         }
         if (views.Count > 0)
-            PaintViews(uidoc, views, ruleId, "Before You Send: update colours");
+            PaintViews(uidoc, views, ruleId, Texts.UndoRecolour);
     }
 
     /// <summary>Restores and repaints the given views in one transaction; the record changes only if it commits.</summary>
@@ -229,7 +228,7 @@ public sealed class ColourHandler : IExternalEventHandler
         uidoc.Selection.SetElementIds(new List<ElementId>());
         uidoc.RefreshActiveView();
         if (skipped > 0)
-            TaskDialog.Show(PanelGuard.Title, $"{skipped} element(s) could not be coloured.");
+            TaskDialog.Show(PanelGuard.Title, Texts.NotColoured(skipped));
     }
 
     /// <summary>
@@ -242,7 +241,7 @@ public sealed class ColourHandler : IExternalEventHandler
         var keys = KeysOf(doc);
         var cleared = 0;
         var clearedViews = 0;
-        using (var t = new Transaction(doc, "Before You Send: clear colours"))
+        using (var t = new Transaction(doc, Texts.UndoClear))
         {
             t.Start();
             var restored = new Dictionary<long, int>();
@@ -266,7 +265,7 @@ public sealed class ColourHandler : IExternalEventHandler
                 t.RollBack();
                 foreach (var key in keys)
                     Saved.Remove(key);
-                TaskDialog.Show(PanelGuard.Title, "No colours to clear.");
+                TaskDialog.Show(PanelGuard.Title, Texts.NoColoursToClear);
                 return;
             }
             if (t.Commit() != TransactionStatus.Committed)
@@ -278,7 +277,7 @@ public sealed class ColourHandler : IExternalEventHandler
         foreach (var key in keys)
             Saved.Remove(key);
         uidoc.RefreshActiveView();
-        TaskDialog.Show(PanelGuard.Title, $"Colours cleared from {cleared} element(s) in {clearedViews} view(s).");
+        TaskDialog.Show(PanelGuard.Title, Texts.ColoursCleared(cleared, clearedViews));
     }
 
     /// <summary>Two open projects can have views with the same id, so the project is part of the key.</summary>

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace ModelChecker.Core;
 
 /// <summary>One storey of the building: from its own level up to the next storey's level.</summary>
@@ -36,25 +34,24 @@ public static class LevelCheck
     public static (Status, string) Evaluate(Rule rule, ElementFacts e, IReadOnlyList<LevelInfo> levels)
     {
         if (levels.Count == 0)
-            return (Status.CannotCheck, "The model has no levels.");
+            return (Status.CannotCheck, Texts.NoLevels);
         levels = ApplyIgnore(levels, rule.IgnoreLevels);
         if (levels.All(l => l.IsIgnored))
-            return (Status.CannotCheck,
-                "Every level of the model matches \"ignoreLevels\" in rules.json, so there are no storeys to compare with.");
+            return (Status.CannotCheck, Texts.AllLevelsIgnored);
         if (string.IsNullOrWhiteSpace(e.Level))
-            return (Status.CannotCheck, "This element is not assigned to a level.");
+            return (Status.CannotCheck, Texts.NotOnALevel);
         if (e.BaseElevation is not double bottom || e.TopElevation is not double top
             || double.IsNaN(bottom) || double.IsNaN(top) || top < bottom)
-            return (Status.CannotCheck, "The position of this element could not be read.");
+            return (Status.CannotCheck, Texts.NoPosition);
 
         var assigned = levels.FirstOrDefault(l => l.Name == e.Level);
         if (assigned == null)
-            return (Status.CannotCheck, $"The level \"{e.Level}\" was not found in the model.");
+            return (Status.CannotCheck, Texts.LevelNotFound(e.Level));
 
         // Standing on (or just below) its own level is always right, whatever kind of level it is.
         var fromAssigned = bottom - assigned.Elevation;
         if (Math.Abs(fromAssigned) <= rule.Tolerance + Epsilon)
-            return (Status.Pass, $"On {assigned.Name} as assigned.");
+            return (Status.Pass, Texts.OnAssigned(assigned.Name));
 
         var storeys = BuildStoreys(levels, rule.MinStoreyHeight);
         // A reference level just below its floor (e.g. a slab level 150 mm down) still belongs to that floor.
@@ -62,7 +59,7 @@ public static class LevelCheck
         var home = HomeStorey(storeys, bottom, top);
 
         if (home == assignedStorey)
-            return (Status.Pass, $"On {assignedStorey.Name} as assigned.");
+            return (Status.Pass, Texts.OnAssigned(assignedStorey.Name));
 
         var height = top - bottom;
 
@@ -80,25 +77,19 @@ public static class LevelCheck
                 belowHeight = assigned.Elevation - below.Start;
             }
             if (belowHeight <= Epsilon || height < HangingShare * belowHeight)
-                return (Status.Pass, $"Hangs {Metres(height)} down from {assigned.Name}, like a soffit or bulkhead.");
+                return (Status.Pass, Texts.Hangs(height, assigned.Name));
             // Taller than a soffit: judged like any other element below.
         }
 
         var inAssigned = Overlap(assignedStorey, bottom, top);
-        var where = $"base {Metres(fromAssigned)} {(fromAssigned >= 0 ? "above" : "below")} {assigned.Name}";
-
         // Only a real overlap makes it worth a look: a top a few mm past the level (attached to the slab
         // above, rounding) does not put a wall on that storey.
         if (height > Epsilon && inAssigned > Math.Max(rule.Tolerance, Epsilon))
             return (Status.Warning,
-                $"Assigned to {assigned.Name}, but it starts on {home.Name} " +
-                $"(only {Metres(inAssigned)} of its {Metres(height)} is on {assignedStorey.Name}; {where}).");
+                Texts.MostlyElsewhere(assigned.Name, home.Name, inAssigned, height, assignedStorey.Name, fromAssigned));
 
-        var onAssigned = inAssigned > Epsilon
-            ? $"only {Metres(inAssigned)} of it is on {assignedStorey.Name}"
-            : $"no part of it is on {assignedStorey.Name}";
         return (Status.Fail,
-            $"Assigned to {assigned.Name}, but {onAssigned}: it starts on {home.Name} ({where}).");
+            Texts.WrongStorey(assigned.Name, home.Name, inAssigned > Epsilon ? inAssigned : null, assignedStorey.Name, fromAssigned));
     }
 
     /// <summary>Marks levels whose name contains one of the ignore words as ignored and "not a storey".</summary>
@@ -167,10 +158,4 @@ public static class LevelCheck
 
     private static double Overlap(Storey s, double bottom, double top) =>
         Math.Max(0, Math.Min(top, s.Top) - Math.Max(bottom, s.Bottom));
-
-    /// <summary>A length for a message: metres, or millimetres below 0.1 m so it never reads "0 m".</summary>
-    private static string Metres(double mm) =>
-        Math.Abs(mm) < 100
-            ? Math.Abs(mm).ToString("0", CultureInfo.InvariantCulture) + " mm"
-            : (Math.Abs(mm) / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " m";
 }

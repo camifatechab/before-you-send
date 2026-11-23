@@ -7,6 +7,8 @@ The code projects keep their working name `ModelChecker`; users only see "Before
 > Status: proof-of-concept for the Technical Design Review (3 Dec 2026).
 > Sections marked *(to do)* are filled in as the project develops.
 
+**Español:** el complemento sigue el idioma de Revit. Si Revit está en español, la cinta, el panel, los mensajes y los informes CSV aparecen en español; en cualquier otro idioma, en inglés. No hay un selector de idioma. Instrucciones de instalación en español: [docs/INSTALL-TESTERS.es.md](docs/INSTALL-TESTERS.es.md).
+
 ## 2. Project Overview
 
 Given an open Revit model and a rules file, the plugin compares each wall, door and room with the rules, including whether it sits on the storey of its assigned level, and produces a pass / to review / fail / cannot-check result per element, a selection of the failing elements and a CSV report.

@@ -3,6 +3,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.DB.Structure;
 using Autodesk.Revit.UI;
+using ModelChecker.Core;
 
 namespace ModelChecker.Revit;
 
@@ -21,7 +22,7 @@ namespace ModelChecker.Revit;
 [Transaction(TransactionMode.Manual)]
 public class BuildTestModelCommand : IExternalCommand
 {
-    private const string Title = "Build test model";
+    private static string Title => Texts.TestModelTitle;
 
     /// <summary>The upper level must be at least this far (mm) above the ground level to count as the next storey.</summary>
     private const double MinStoreyMm = 2500;
@@ -36,7 +37,7 @@ public class BuildTestModelCommand : IExternalCommand
         }
         catch (Exception ex)
         {
-            TaskDialog.Show(Title, "The test model could not be built, so nothing was added.\n\n" + ex.Message);
+            TaskDialog.Show(Title, Texts.TestModelFailed(ex.Message));
             return Result.Failed;
         }
     }
@@ -46,12 +47,12 @@ public class BuildTestModelCommand : IExternalCommand
         var doc = commandData.Application.ActiveUIDocument?.Document;
         if (doc == null || doc.IsFamilyDocument)
         {
-            TaskDialog.Show(Title, "Create a new, empty project first (File → New → Project), then click Build test model.");
+            TaskDialog.Show(Title, Texts.TestModelNeedsProject);
             return Result.Cancelled;
         }
         if (new FilteredElementCollector(doc).OfClass(typeof(Wall)).Any())
         {
-            TaskDialog.Show(Title, "This project already has walls. The test model is only built in a new, empty project, so nothing of yours is changed.");
+            TaskDialog.Show(Title, Texts.TestModelHasWalls);
             return Result.Cancelled;
         }
 
@@ -59,7 +60,7 @@ public class BuildTestModelCommand : IExternalCommand
         var baseDoor = BaseDoor(doc);
         if (baseWallType == null || baseDoor == null)
         {
-            TaskDialog.Show(Title, "This template has no basic wall type or no ordinary door family. Use the DefaultMetric template (Templates → English).");
+            TaskDialog.Show(Title, Texts.TestModelBadTemplate);
             return Result.Cancelled;
         }
 
@@ -67,15 +68,15 @@ public class BuildTestModelCommand : IExternalCommand
         WallType rated, unrated;
         FamilySymbol wideDoor, narrowDoor;
 
-        using (var t = new Transaction(doc, "Build Before You Send test model"))
+        using (var t = new Transaction(doc, Texts.UndoBuildTestModel))
         {
             t.Start();
 
             (ground, upper) = Storeys(doc);
-            rated = WallTypeNamed(doc, baseWallType, "BYS wall 200 - rated", "60 min");
-            unrated = WallTypeNamed(doc, baseWallType, "BYS wall 200 - no rating", "");
-            wideDoor = DoorNamed(doc, baseDoor, "BYS door 915 x 2100", 915);
-            narrowDoor = DoorNamed(doc, baseDoor, "BYS door 762 x 2100", 762);
+            rated = WallTypeNamed(doc, baseWallType, Texts.TestWallRated, "60 min");
+            unrated = WallTypeNamed(doc, baseWallType, Texts.TestWallUnrated, "");
+            wideDoor = DoorNamed(doc, baseDoor, Texts.TestDoorWide, 915);
+            narrowDoor = DoorNamed(doc, baseDoor, Texts.TestDoorNarrow, 762);
             doc.Regenerate();
 
             var storeyHeight = upper.ProjectElevation - ground.ProjectElevation;
@@ -97,7 +98,7 @@ public class BuildTestModelCommand : IExternalCommand
             doc.Regenerate();
 
             var room = doc.Create.NewRoom(ground, new UV(Mm(4000), Mm(1500)));
-            room.Name = "Studio";
+            room.Name = Texts.TestRoomName;
             room.Number = "101";
 
             t.Commit();
@@ -106,19 +107,13 @@ public class BuildTestModelCommand : IExternalCommand
         // Read the planted values back, so the message only promises what is really in the model.
         var problems = new List<string>();
         if (string.IsNullOrWhiteSpace(rated.get_Parameter(BuiltInParameter.FIRE_RATING)?.AsString()))
-            problems.Add("the rated wall type did not accept a fire rating, so all walls will fail that rule");
+            problems.Add(Texts.NoFireRatingAccepted);
         if (Math.Abs(WidthMm(wideDoor) - 915) > 1 || Math.Abs(WidthMm(narrowDoor) - 762) > 1)
-            problems.Add("this door family did not accept new widths, so the door-width result may differ");
+            problems.Add(Texts.NoWidthAccepted);
 
-        var text =
-            $"Test model built: 5 walls, 2 doors and 1 room on {ground.Name}.\n\n" +
-            "Three planted mistakes:\n" +
-            "  1. The west wall has no fire rating.\n" +
-            "  2. One door is 762 mm wide (minimum 900).\n" +
-            $"  3. One wall is assigned to {ground.Name} but stands on {upper.Name}.\n\n" +
-            "Now click Check model: it should find exactly these three.";
+        var text = Texts.TestModelBuilt(ground.Name, upper.Name);
         if (problems.Count > 0)
-            text += "\n\nNote: " + string.Join("; ", problems) + ".";
+            text += "\n\n" + Texts.TestModelNote + "\n" + string.Join("\n", problems.Select(p => "  - " + p));
         TaskDialog.Show(Title, text);
         return Result.Succeeded;
     }
@@ -160,7 +155,7 @@ public class BuildTestModelCommand : IExternalCommand
         if (upper == null)
         {
             upper = Level.Create(doc, ground.Elevation + Mm(NewStoreyMm));
-            upper.Name = "BYS Level 2";
+            upper.Name = Texts.TestUpperLevel;
         }
         return (ground, upper);
     }

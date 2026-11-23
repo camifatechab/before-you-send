@@ -35,11 +35,11 @@ public static class CheckRunner
     {
         var uidoc = app.ActiveUIDocument;
         if (uidoc == null)
-            return new CheckOutcome { Error = "Open a Revit project first, then click Check model again." };
+            return new CheckOutcome { Error = Texts.NoProject };
 
         var doc = uidoc.Document;
         if (doc.IsFamilyDocument)
-            return new CheckOutcome { Error = "This is a family file. Open a project model to check it." };
+            return new CheckOutcome { Error = Texts.FamilyFile };
 
         var rulesPath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!, "rules.json");
         RuleSet rules;
@@ -49,11 +49,7 @@ public static class CheckRunner
         }
         catch (RulesException ex)
         {
-            return new CheckOutcome
-            {
-                Error = "The rules could not be read.\n\n" + ex.Message + "\n\nFile: " + rulesPath +
-                        "\n\nFix the file, then click Check model again.",
-            };
+            return new CheckOutcome { Error = Texts.RulesUnreadable(ex.Message, rulesPath) };
         }
 
         var collected = RevitFacts.Collect(doc, rules);
@@ -91,26 +87,20 @@ public static class CheckRunner
     /// <summary>Counts for one rule, worst first, leaving out zeros: "2 fail · 1 to review · 67 pass".</summary>
     public static string Counts(RuleSummary s)
     {
-        var parts = new List<string>();
-        if (s.Fail > 0) parts.Add($"{s.Fail} fail");
-        if (s.Warning > 0) parts.Add($"{s.Warning} to review");
-        if (s.CannotCheck > 0) parts.Add($"{s.CannotCheck} cannot check");
-        if (s.Pass > 0) parts.Add($"{s.Pass} pass");
-        return parts.Count == 0 ? "no elements of this kind in the model" : string.Join(" · ", parts);
+        var parts = ResultList.CountParts(s, includePass: true);
+        return parts.Count == 0 ? Texts.NoElementsOfThisKind : string.Join(" · ", parts);
     }
 
     /// <summary>The one-line verdict. "No problems found" is only said when everything was checked and passed.</summary>
     private static string Headline(int checkedCount, int failing, int toReview, int unread, bool anyUnsupported)
     {
         if (checkedCount == 0)
-            return anyUnsupported
-                ? "Nothing was checked."
-                : "Nothing was checked: the model has no elements that the rules apply to.";
+            return anyUnsupported ? Texts.NothingCheckedUnsupported : Texts.NothingChecked;
         if (failing > 0)
-            return $"{failing} element{(failing == 1 ? "" : "s")} failed at least one rule.";
+            return Texts.Failing(failing);
         if (toReview > 0 || unread > 0)
-            return $"No fails, but {toReview} element{(toReview == 1 ? "" : "s")} to review and {unread} that could not be checked.";
-        return "No problems found.";
+            return Texts.NoFails(toReview, unread);
+        return Texts.NoProblems;
     }
 
     /// <summary>Rule categories in rules.json that this plugin cannot read, as written there.</summary>
@@ -127,13 +117,12 @@ public static class CheckRunner
     {
         var notes = new List<string>();
         if (unsupported.Count > 0)
-            notes.Add("Not checked, category not supported: " + string.Join(", ", unsupported.Select(c => $"\"{c}\"")) +
-                      ". Use " + string.Join(", ", RevitFacts.Categories.Keys) +
-                      " (these English names work in any Revit language).");
+            notes.Add(Texts.UnsupportedCategories(unsupported.Count, string.Join(", ", unsupported.Select(c => $"\"{c}\"")),
+                string.Join(", ", RevitFacts.Categories.Keys)));
         if (roomsNotPlaced > 0)
-            notes.Add($"Left out: {roomsNotPlaced} room{(roomsNotPlaced == 1 ? "" : "s")} not placed in any plan (only in schedules).");
+            notes.Add(Texts.RoomsNotPlaced(roomsNotPlaced));
         if (roomsNotEnclosed > 0)
-            notes.Add($"Left out: {roomsNotEnclosed} room{(roomsNotEnclosed == 1 ? "" : "s")} not enclosed (no area).");
+            notes.Add(Texts.RoomsNotEnclosed(roomsNotEnclosed));
         return notes;
     }
 
@@ -144,12 +133,12 @@ public static class CheckRunner
         var text = new StringBuilder();
         foreach (var s in summary)
         {
-            text.AppendLine(s.Rule.Title);
+            text.AppendLine(s.Rule.DisplayTitle);
             text.AppendLine("    " + Counts(s));
             var example = results.Where(r => r.RuleId == s.Rule.Id && r.Status != Status.Pass)
                 .OrderBy(r => ResultList.Severity(r.Status)).FirstOrDefault();
             if (example != null)
-                text.AppendLine($"    e.g. {example.ElementName} (id {example.ElementId}): {example.Message}");
+                text.AppendLine("    " + Texts.Example(example.ElementName, example.ElementId, example.Message));
         }
 
         if (notes.Count > 0)
@@ -175,8 +164,8 @@ public static class CheckRunner
 
             var model = string.Concat(doc.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
             var stamp = DateTime.Now.ToString("yyyy-MM-dd HHmmss");
-            var resultsPath = Path.Combine(folder, $"{model} {stamp} results.csv");
-            var levelsPath = Path.Combine(folder, $"{model} {stamp} levels.csv");
+            var resultsPath = Path.Combine(folder, $"{model} {stamp} {Texts.ResultsFileSuffix}.csv");
+            var levelsPath = Path.Combine(folder, $"{model} {stamp} {Texts.LevelsFileSuffix}.csv");
 
             var levelRule = rules.Rules.FirstOrDefault(r => r.Type == RuleType.Level);
             var minStorey = levelRule?.MinStoreyHeight ?? LevelCheck.DefaultMinStoreyHeight;
@@ -184,11 +173,11 @@ public static class CheckRunner
             File.WriteAllText(resultsPath, CsvReport.Results(results, facts, levels), excelFriendly);
             File.WriteAllText(levelsPath, CsvReport.Levels(levels, minStorey, levelRule?.IgnoreLevels), excelFriendly);
 
-            return ($"Report saved: {resultsPath}", resultsPath);
+            return (Texts.ReportSaved(resultsPath), resultsPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return ("The CSV report could not be saved: " + ex.Message, null);
+            return (Texts.ReportNotSaved(ex.Message), null);
         }
     }
 }
