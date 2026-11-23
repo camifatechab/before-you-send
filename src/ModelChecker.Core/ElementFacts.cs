@@ -37,4 +37,8 @@ public sealed record ElementFacts(
 /// True for real floors of the building. Reference levels (for example "Top of slab") are false:
 /// they belong to the storey below them.
 /// </param>
-public sealed record LevelInfo(string Name, double Elevation, bool IsStorey = true);
+/// <param name="IsIgnored">
+/// True when the level rule's "ignoreLevels" names this level. An ignored level is never used as a
+/// storey, not even when the model has no levels marked as building storeys.
+/// </param>
+public sealed record LevelInfo(string Name, double Elevation, bool IsStorey = true, bool IsIgnored = false);

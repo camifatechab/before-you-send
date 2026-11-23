@@ -30,7 +30,7 @@ Architecture students and designers who share Revit models with tutors, teammate
 2. Collect the needed properties from the model (walls, doors, rooms).
 3. Run each rule on each element of its category: **pass**, **to review** (worth a look, not clearly wrong), **fail**, or **cannot check** (the element does not carry the needed information).
 
-The right-level check groups levels into storeys (levels marked Building Story; levels closer than 1.5 m to the storey below are merged; levels named in `ignoreLevels`, e.g. parapets, are skipped). It then compares the storey that holds most of the element (bottom to top of its 3D box) with the storey of its assigned level. Elements hanging from their own level, like soffits, pass.
+The right-level check groups levels into storeys (levels marked Building Story; levels closer than 1.5 m to the storey below are merged; levels named in `ignoreLevels`, e.g. parapets, are skipped). It then takes the lowest storey that holds at least 1 m of the element, or at least half of it (bottom to top of its 3D box), and compares it with the storey of its assigned level. Elements hanging from their own level, like soffits, pass.
 
 | Rule | Type | Status |
 |---|---|---|
