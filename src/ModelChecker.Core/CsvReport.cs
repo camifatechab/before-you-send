@@ -8,6 +8,7 @@ namespace ModelChecker.Core;
 /// A second CSV lists the levels and the storey each one was grouped into, so the level check can be verified.
 /// The list separator and decimal mark follow the given culture (by default the computer's regional
 /// settings), because Excel opens a CSV with those: ';' and ',' on Spanish Windows, ',' and '.' on English.
+/// The headers, status words and category names follow the add-in's language (<see cref="Texts"/>).
 /// </summary>
 public static class CsvReport
 {
@@ -21,8 +22,7 @@ public static class CsvReport
         var levelHeight = levels.GroupBy(l => l.Name).ToDictionary(g => g.Key, g => g.First().Elevation);
 
         var csv = new StringBuilder();
-        format.Row(csv, "Rule", "Status", "Message", "Element id", "Category", "Name", "Assigned level",
-            "Assigned level height (mm)", "Bottom (mm)", "Top (mm)", "Bottom minus level (mm)");
+        format.Row(csv, Texts.ResultsHeaders);
 
         foreach (var r in results)
         {
@@ -31,7 +31,7 @@ public static class CsvReport
             double? fromLevel = f?.BaseElevation is double b && levelZ is double lz ? b - lz : null;
 
             format.Row(csv, Text(r.RuleTitle), StatusText(r.Status), Text(r.Message), r.ElementId.ToString(CultureInfo.InvariantCulture),
-                Text(r.Category), Text(r.ElementName), Text(r.Level ?? ""),
+                Text(Texts.Category(r.Category)), Text(r.ElementName), Text(r.Level ?? ""),
                 format.Num(levelZ), format.Num(f?.BaseElevation), format.Num(f?.TopElevation), format.Num(fromLevel));
         }
         return csv.ToString();
@@ -44,25 +44,19 @@ public static class CsvReport
         var used = LevelCheck.ApplyIgnore(levels, ignoreLevels);
         var storeys = LevelCheck.BuildStoreys(used, minStoreyHeight);
         var csv = new StringBuilder();
-        format.Row(csv, "Level", "Height (mm)", "Building story", "Ignored by rule", "Counted as storey");
+        format.Row(csv, Texts.LevelsHeaders);
         foreach (var original in levels.OrderBy(l => l.Elevation))
         {
             var l = used.First(u => u.Name == original.Name);
             var storey = storeys.FirstOrDefault(s => s.LevelNames.Contains(l.Name))
                 ?? storeys.LastOrDefault(s => s.Bottom <= l.Elevation + 0.5) ?? storeys.FirstOrDefault();
-            format.Row(csv, Text(l.Name), format.Num(l.Elevation), original.IsStorey ? "yes" : "no", l.IsIgnored ? "yes" : "",
+            format.Row(csv, Text(l.Name), format.Num(l.Elevation), original.IsStorey ? Texts.Yes : Texts.No, l.IsIgnored ? Texts.Yes : "",
                 Text(storey?.Name ?? ""));
         }
         return csv.ToString();
     }
 
-    public static string StatusText(Status s) => s switch
-    {
-        Status.Pass => "pass",
-        Status.Warning => "to review",
-        Status.Fail => "fail",
-        _ => "cannot check",
-    };
+    public static string StatusText(Status s) => Texts.StatusWord(s);
 
     /// <summary>
     /// A text cell from the model (names, messages). Excel reads a cell starting with = + - @ as a formula,

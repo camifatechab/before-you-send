@@ -4,24 +4,27 @@
     {
       "id": "walls-right-level",
       "title": "Walls are on the right level",
+      "titleEs": "Los muros están en el nivel correcto",
       "category": "Walls",
       "type": "level",
       "tolerance": 300,
       "minStoreyHeight": 1500,
-      "ignoreLevels": ["Parapet"]
+      "ignoreLevels": ["Parapet", "Pretil", "Parapeto", "Antepecho"]
     },
     {
       "id": "doors-right-level",
       "title": "Doors are on the right level",
+      "titleEs": "Las puertas están en el nivel correcto",
       "category": "Doors",
       "type": "level",
       "tolerance": 300,
       "minStoreyHeight": 1500,
-      "ignoreLevels": ["Parapet"]
+      "ignoreLevels": ["Parapet", "Pretil", "Parapeto", "Antepecho"]
     },
     {
       "id": "wall-fire-rating",
       "title": "Walls have a fire rating",
+      "titleEs": "Los muros tienen clasificación de resistencia al fuego",
       "category": "Walls",
       "type": "required",
       "property": "Fire Rating"
@@ -29,6 +32,7 @@
     {
       "id": "room-name",
       "title": "Rooms have a name",
+      "titleEs": "Las habitaciones tienen nombre",
       "category": "Rooms",
       "type": "required",
       "property": "Name"
@@ -36,6 +40,7 @@
     {
       "id": "room-number",
       "title": "Rooms have a number",
+      "titleEs": "Las habitaciones tienen número",
       "category": "Rooms",
       "type": "required",
       "property": "Number"
@@ -43,6 +48,7 @@
     {
       "id": "door-min-width",
       "title": "Doors are at least 900 mm wide",
+      "titleEs": "Las puertas miden al menos 900 mm de ancho",
       "category": "Doors",
       "type": "minimum",
       "property": "Width",

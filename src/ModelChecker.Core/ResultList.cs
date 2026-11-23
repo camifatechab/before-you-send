@@ -35,14 +35,22 @@ public static class ResultList
     /// </summary>
     public static string RuleLabel(RuleSummary s)
     {
-        var parts = new List<string>();
-        if (s.Fail > 0) parts.Add($"{s.Fail} fail");
-        if (s.Warning > 0) parts.Add($"{s.Warning} to review");
-        if (s.CannotCheck > 0) parts.Add($"{s.CannotCheck} cannot check");
+        var parts = CountParts(s, includePass: false);
         var note = parts.Count > 0 ? string.Join(" · ", parts)
-            : s.Pass > 0 ? "all pass"
-            : "nothing to check";
-        return $"{s.Rule.Title} ({note})";
+            : s.Pass > 0 ? Texts.AllPass
+            : Texts.NothingToCheck;
+        return Texts.RuleLabel(s.Rule.DisplayTitle, note);
+    }
+
+    /// <summary>A rule's counts, worst first, leaving out zeros: "2 fail", "1 to review", "67 pass".</summary>
+    public static List<string> CountParts(RuleSummary s, bool includePass)
+    {
+        var parts = new List<string>();
+        if (s.Fail > 0) parts.Add(Texts.Count(Status.Fail, s.Fail));
+        if (s.Warning > 0) parts.Add(Texts.Count(Status.Warning, s.Warning));
+        if (s.CannotCheck > 0) parts.Add(Texts.Count(Status.CannotCheck, s.CannotCheck));
+        if (includePass && s.Pass > 0) parts.Add(Texts.Count(Status.Pass, s.Pass));
+        return parts;
     }
 
     /// <summary>How many results have each status (for the filter labels, e.g. "Fail (26)").</summary>
