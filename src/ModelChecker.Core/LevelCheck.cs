@@ -17,8 +17,9 @@ public sealed record Storey(string Name, double Bottom, double Top, IReadOnlyLis
 ///    levels (hardscape, top of slab) do not count as separate floors.
 /// 2. The element's "home" storey is the lowest storey that holds at least 1 m of it, or at least
 ///    half of its height.
-/// 3. Pass: home storey = assigned storey. Check (warning): the element reaches into its assigned
-///    storey but mostly sits elsewhere. Fail: it does not touch its assigned storey at all.
+/// 3. Pass: home storey = assigned storey. Check (warning): the element reaches more than the
+///    tolerance into its assigned storey but mostly sits elsewhere. Fail: it does not reach into its
+///    assigned storey, or only by a few millimetres.
 /// An element whose base is within the tolerance of its own level always passes.
 /// An element that hangs from its own level (top at the level, like a soffit or bulkhead) passes when
 /// it is shorter than 3/4 of the storey below; a taller one is judged like any other element.
@@ -37,6 +38,9 @@ public static class LevelCheck
         if (levels.Count == 0)
             return (Status.CannotCheck, "The model has no levels.");
         levels = ApplyIgnore(levels, rule.IgnoreLevels);
+        if (levels.All(l => l.IsIgnored))
+            return (Status.CannotCheck,
+                "Every level of the model matches \"ignoreLevels\" in rules.json, so there are no storeys to compare with.");
         if (string.IsNullOrWhiteSpace(e.Level))
             return (Status.CannotCheck, "This element is not assigned to a level.");
         if (e.BaseElevation is not double bottom || e.TopElevation is not double top
@@ -49,7 +53,7 @@ public static class LevelCheck
 
         // Standing on (or just below) its own level is always right, whatever kind of level it is.
         var fromAssigned = bottom - assigned.Elevation;
-        if (fromAssigned <= rule.Tolerance && fromAssigned >= -rule.Tolerance)
+        if (Math.Abs(fromAssigned) <= rule.Tolerance + Epsilon)
             return (Status.Pass, $"On {assigned.Name} as assigned.");
 
         var storeys = BuildStoreys(levels, rule.MinStoreyHeight);
@@ -64,10 +68,17 @@ public static class LevelCheck
 
         // Hanging from its own level (top at the level, body below it), like a soffit or beam wrap.
         var topFromAssigned = top - assigned.Elevation;
-        if (Math.Abs(topFromAssigned) <= rule.Tolerance && fromAssigned < 0)
+        if (Math.Abs(topFromAssigned) <= rule.Tolerance + Epsilon && fromAssigned < 0)
         {
             var below = StoreyContaining(storeys, assigned.Elevation - 1);
             var belowHeight = Math.Min(below.Top, assigned.Elevation) - below.Start;
+            // A level merged into a storey (e.g. L2 in "M1 / L2"): the real storey below is the one under the group.
+            var index = storeys.IndexOf(below);
+            if (below.Start < assigned.Elevation - Epsilon && below.LevelNames.Contains(assigned.Name) && index > 0)
+            {
+                below = storeys[index - 1];
+                belowHeight = assigned.Elevation - below.Start;
+            }
             if (belowHeight <= Epsilon || height < HangingShare * belowHeight)
                 return (Status.Pass, $"Hangs {Metres(height)} down from {assigned.Name}, like a soffit or bulkhead.");
             // Taller than a soffit: judged like any other element below.
@@ -76,31 +87,41 @@ public static class LevelCheck
         var inAssigned = Overlap(assignedStorey, bottom, top);
         var where = $"base {Metres(fromAssigned)} {(fromAssigned >= 0 ? "above" : "below")} {assigned.Name}";
 
-        if (height > Epsilon && inAssigned > Epsilon)
+        // Only a real overlap makes it worth a look: a top a few mm past the level (attached to the slab
+        // above, rounding) does not put a wall on that storey.
+        if (height > Epsilon && inAssigned > Math.Max(rule.Tolerance, Epsilon))
             return (Status.Warning,
                 $"Assigned to {assigned.Name}, but it starts on {home.Name} " +
                 $"(only {Metres(inAssigned)} of its {Metres(height)} is on {assignedStorey.Name}; {where}).");
 
+        var onAssigned = inAssigned > Epsilon
+            ? $"only {Metres(inAssigned)} of it is on {assignedStorey.Name}"
+            : $"no part of it is on {assignedStorey.Name}";
         return (Status.Fail,
-            $"Assigned to {assigned.Name}, but no part of it is on {assignedStorey.Name}: it starts on {home.Name} ({where}).");
+            $"Assigned to {assigned.Name}, but {onAssigned}: it starts on {home.Name} ({where}).");
     }
 
-    /// <summary>Marks levels whose name contains one of the ignore words as "not a storey".</summary>
+    /// <summary>Marks levels whose name contains one of the ignore words as ignored and "not a storey".</summary>
     public static IReadOnlyList<LevelInfo> ApplyIgnore(IReadOnlyList<LevelInfo> levels, IReadOnlyList<string>? ignore)
     {
         if (ignore == null || ignore.Count == 0)
             return levels;
         return levels
-            .Select(l => ignore.Any(w => l.Name.Contains(w, StringComparison.OrdinalIgnoreCase)) ? l with { IsStorey = false } : l)
+            .Select(l => ignore.Any(w => l.Name.Contains(w, StringComparison.OrdinalIgnoreCase))
+                ? l with { IsStorey = false, IsIgnored = true }
+                : l)
             .ToList();
     }
 
-    /// <summary>Turns the levels into storeys, merging levels that are too close to the storey below.</summary>
+    /// <summary>
+    /// Turns the levels into storeys, merging levels that are too close to the storey below.
+    /// When no level is marked as a storey, all levels that are not ignored are used.
+    /// </summary>
     public static List<Storey> BuildStoreys(IReadOnlyList<LevelInfo> levels, double minStoreyHeight = DefaultMinStoreyHeight)
     {
         var candidates = levels.Where(l => l.IsStorey).OrderBy(l => l.Elevation).ToList();
         if (candidates.Count == 0)
-            candidates = levels.OrderBy(l => l.Elevation).ToList();
+            candidates = levels.Where(l => !l.IsIgnored).OrderBy(l => l.Elevation).ToList();
 
         var groups = new List<List<LevelInfo>>();
         foreach (var level in candidates)
@@ -147,6 +168,9 @@ public static class LevelCheck
     private static double Overlap(Storey s, double bottom, double top) =>
         Math.Max(0, Math.Min(top, s.Top) - Math.Max(bottom, s.Bottom));
 
+    /// <summary>A length for a message: metres, or millimetres below 0.1 m so it never reads "0 m".</summary>
     private static string Metres(double mm) =>
-        (Math.Abs(mm) / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " m";
+        Math.Abs(mm) < 100
+            ? Math.Abs(mm).ToString("0", CultureInfo.InvariantCulture) + " mm"
+            : (Math.Abs(mm) / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " m";
 }

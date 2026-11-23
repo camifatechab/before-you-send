@@ -43,6 +43,16 @@ public sealed class RuleSet
     /// <summary>Used when a level rule gives no tolerance: floors and walls often start a little below their level.</summary>
     public const double DefaultLevelTolerance = 300;
 
+    /// <summary>Fields every rule may have. "note" is free text for the person editing the file.</summary>
+    private static readonly string[] CommonFields = { "id", "title", "category", "type", "note" };
+
+    private static readonly Dictionary<RuleType, string[]> TypeFields = new()
+    {
+        [RuleType.Level] = new[] { "tolerance", "minStoreyHeight", "ignoreLevels" },
+        [RuleType.Required] = new[] { "property" },
+        [RuleType.Minimum] = new[] { "property", "min", "unit" },
+    };
+
     public IReadOnlyList<Rule> Rules { get; }
 
     private RuleSet(IReadOnlyList<Rule> rules) => Rules = rules;
@@ -111,6 +121,15 @@ public sealed class RuleSet
         if (item.ValueKind != JsonValueKind.Object)
             throw new RulesException($"Rule {index} is not an object.");
 
+        // A wrongly capitalised field (e.g. "ignorelevels") would otherwise be skipped without a word.
+        var known = CommonFields.Concat(TypeFields.Values.SelectMany(f => f)).Distinct().ToList();
+        foreach (var field in item.EnumerateObject().Select(p => p.Name))
+        {
+            var match = known.FirstOrDefault(k => string.Equals(k, field, StringComparison.OrdinalIgnoreCase));
+            if (match != null && match != field)
+                throw new RulesException($"Rule {index}: unknown field \"{field}\". Did you mean \"{match}\"? Field names are case-sensitive.");
+        }
+
         string Text(string name)
         {
             if (!item.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.String
@@ -132,6 +151,15 @@ public sealed class RuleSet
             _ => throw new RulesException(
                 $"Rule \"{id}\": unknown type \"{typeText}\". Use \"required\", \"minimum\" or \"level\"."),
         };
+
+        // A misspelled field (e.g. "tolerence") would silently fall back to the default value.
+        var allowed = CommonFields.Concat(TypeFields[type]).ToList();
+        foreach (var field in item.EnumerateObject().Select(p => p.Name))
+        {
+            if (!allowed.Contains(field))
+                throw new RulesException(
+                    $"Rule \"{id}\": unknown field \"{field}\". A {typeText.ToLowerInvariant()} rule can only have: {string.Join(", ", allowed)}.");
+        }
 
         if (type == RuleType.Level)
         {

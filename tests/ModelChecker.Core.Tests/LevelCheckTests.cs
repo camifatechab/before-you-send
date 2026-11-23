@@ -87,6 +87,26 @@ public class LevelCheckTests
     }
 
     [Fact]
+    public void A_soffit_under_a_level_merged_into_a_storey_is_compared_with_the_storey_below()
+    {
+        // In Tricky, L2 is merged into "M1 / L2"; the storey below L2 is L1 (4.2 m), not the 0.76 m sliver.
+        var (status, message) = Check("L2", 2200, 4200, Tricky);
+        Assert.Equal(Status.Pass, status);
+        Assert.Contains("Hangs 2 m down from L2", message);
+    }
+
+    [Fact]
+    public void With_tolerance_0_float_noise_still_counts_as_on_the_level()
+    {
+        var exact = Rule with { Tolerance = 0 };
+        var soffit = new ElementFacts(1, "Walls", "W", "L2", new Dictionary<string, object?>(), 3650, 4199.999999999);
+        Assert.Equal(Status.Pass, LevelCheck.Evaluate(exact, soffit, Simple).Item1);
+
+        var flat = new ElementFacts(2, "Floors", "F", "L2", new Dictionary<string, object?>(), 4199.999999999, 4199.999999999);
+        Assert.Equal(Status.Pass, LevelCheck.Evaluate(exact, flat, Simple).Item1);
+    }
+
+    [Fact]
     public void Hanging_only_counts_when_the_top_is_at_its_own_level()
     {
         Assert.Equal(Status.Fail, Check("L3", 3650, 4200).Status); // top at L2, but assigned to L3
@@ -121,6 +141,33 @@ public class LevelCheckTests
     }
 
     [Fact]
+    public void Ignored_levels_stay_ignored_when_no_level_is_marked_as_a_storey()
+    {
+        var levels = new[]
+        {
+            new LevelInfo("L5", 13868, false), new LevelInfo("Block 43 - Parapet", 15596, false),
+            new LevelInfo("R1", 16053, false), new LevelInfo("R2", 17932, false),
+        };
+        var ignoring = Rule with { IgnoreLevels = new[] { "parapet" } };
+        Assert.Equal(new[] { "L5", "R1", "R2" }, LevelCheck.BuildStoreys(LevelCheck.ApplyIgnore(levels, ignoring.IgnoreLevels)).Select(s => s.Name));
+
+        // A wall in the top of L5, standing on the parapet level: only a storey if the parapet counted.
+        var wall = new ElementFacts(1, "Walls", "W", "L5", new Dictionary<string, object?>(), 15600, 16000);
+        Assert.Equal(Status.Fail, LevelCheck.Evaluate(Rule, wall, levels).Item1);
+        Assert.Equal(Status.Pass, LevelCheck.Evaluate(ignoring, wall, levels).Item1);
+    }
+
+    [Fact]
+    public void When_every_level_is_ignored_the_rule_cannot_check()
+    {
+        var ignoringAll = Rule with { IgnoreLevels = new[] { "L" } };
+        var (status, message) = LevelCheck.Evaluate(ignoringAll,
+            new ElementFacts(1, "Walls", "W", "L1", new Dictionary<string, object?>(), 0, 4200), Simple.Take(3).ToList());
+        Assert.Equal(Status.CannotCheck, status);
+        Assert.Contains("ignoreLevels", message);
+    }
+
+    [Fact]
     public void Ignore_levels_must_be_a_list_of_words()
     {
         var rules = RuleSet.Load("""{ "rules": [ { "id": "a", "title": "A", "category": "Walls", "type": "level", "ignoreLevels": ["Parapet", "T.O."] } ] }""");
@@ -146,6 +193,25 @@ public class LevelCheckTests
     }
 
     // ---------- fail ----------
+
+    [Theory]
+    [InlineData("L2", 0, 4204)]    // a full L1 wall whose top pokes 4 mm into L2
+    [InlineData("L1", 4199, 8400)] // a full L2 wall that pokes 1 mm down into L1
+    [InlineData("L2", 0, 4450)]    // 250 mm into L2: still within the 300 mm tolerance
+    public void A_few_millimetres_into_the_assigned_storey_still_fails(string level, double bottom, double top)
+    {
+        var (status, message) = Check(level, bottom, top);
+        Assert.Equal(Status.Fail, status);
+        Assert.Contains($"of it is on {level}", message);
+        Assert.DoesNotContain(" 0 m", message);
+    }
+
+    [Fact]
+    public void Small_lengths_are_shown_in_millimetres()
+    {
+        var (_, message) = Check("L2", 0, 4204);
+        Assert.Contains("only 4 mm of it is on L2", message);
+    }
 
     [Fact]
     public void Wall_assigned_to_L1_but_standing_on_L2_fails()
