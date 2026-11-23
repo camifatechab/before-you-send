@@ -43,12 +43,12 @@ public sealed class SpanishTests : IDisposable
     [Fact]
     public void Level_messages_are_whole_Spanish_sentences_with_a_decimal_comma()
     {
-        Assert.Equal("En L1, como está asignado.", LevelMessage(0, 4200));
-        Assert.Equal("Asignado a L1, pero ninguna parte está en L1: empieza en L2 (base 4,2 m por encima de L1).",
+        Assert.Equal("En L1, según su asignación.", LevelMessage(0, 4200));
+        Assert.Equal("Elemento asignado a L1, pero ninguna parte está en L1: empieza en L2 (base 4,2 m por encima de L1).",
             LevelMessage(4200, 8400));
-        Assert.Equal("Asignado a L3, pero ninguna parte está en L3: empieza en L1 (base 7,4 m por debajo de L3).",
+        Assert.Equal("Elemento asignado a L3, pero ninguna parte está en L3: empieza en L1 (base 7,4 m por debajo de L3).",
             LevelMessage(1000, 4200, "L3"));
-        Assert.Equal("Asignado a L1, pero empieza en L2 (en L1 solo hay 0,7 m de sus 4,2 m de altura; base 3,5 m por encima de L1).",
+        Assert.Equal("Elemento asignado a L1, pero empieza en L2 (en L1 solo hay 0,7 m de sus 4,2 m de altura; base 3,5 m por encima de L1).",
             LevelMessage(3500, 7700));
         Assert.Equal("Cuelga 2 m desde L2, como un plafón o una cenefa.", LevelMessage(2200, 4200, "L2"));
     }

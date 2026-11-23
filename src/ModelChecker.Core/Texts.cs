@@ -168,7 +168,7 @@ public static class Texts
     public static string LevelNotFound(string level) =>
         F("The level \"{0}\" was not found in the model.", "No se encontró el nivel \"{0}\" en el modelo.", level);
 
-    public static string OnAssigned(string level) => F("On {0} as assigned.", "En {0}, como está asignado.", level);
+    public static string OnAssigned(string level) => F("On {0} as assigned.", "En {0}, según su asignación.", level);
 
     public static string Hangs(double heightMm, string level) =>
         F("Hangs {0} down from {1}, like a soffit or bulkhead.", "Cuelga {0} desde {1}, como un plafón o una cenefa.",
@@ -185,9 +185,9 @@ public static class Texts
         var args = new object?[] { assigned, home, Length(inAssignedMm), Length(heightMm), assignedStorey, Length(fromAssignedMm) };
         return fromAssignedMm >= 0
             ? F("Assigned to {0}, but it starts on {1} (only {2} of its {3} is on {4}; base {5} above {0}).",
-                "Asignado a {0}, pero empieza en {1} (en {4} solo hay {2} de sus {3} de altura; base {5} por encima de {0}).", args)
+                "Elemento asignado a {0}, pero empieza en {1} (en {4} solo hay {2} de sus {3} de altura; base {5} por encima de {0}).", args)
             : F("Assigned to {0}, but it starts on {1} (only {2} of its {3} is on {4}; base {5} below {0}).",
-                "Asignado a {0}, pero empieza en {1} (en {4} solo hay {2} de sus {3} de altura; base {5} por debajo de {0}).", args);
+                "Elemento asignado a {0}, pero empieza en {1} (en {4} solo hay {2} de sus {3} de altura; base {5} por debajo de {0}).", args);
     }
 
     /// <summary>
@@ -201,14 +201,14 @@ public static class Texts
         if (inAssignedMm == null)
             return above
                 ? F("Assigned to {0}, but no part of it is on {3}: it starts on {1} (base {4} above {0}).",
-                    "Asignado a {0}, pero ninguna parte está en {3}: empieza en {1} (base {4} por encima de {0}).", args)
+                    "Elemento asignado a {0}, pero ninguna parte está en {3}: empieza en {1} (base {4} por encima de {0}).", args)
                 : F("Assigned to {0}, but no part of it is on {3}: it starts on {1} (base {4} below {0}).",
-                    "Asignado a {0}, pero ninguna parte está en {3}: empieza en {1} (base {4} por debajo de {0}).", args);
+                    "Elemento asignado a {0}, pero ninguna parte está en {3}: empieza en {1} (base {4} por debajo de {0}).", args);
         return above
             ? F("Assigned to {0}, but only {2} of it is on {3}: it starts on {1} (base {4} above {0}).",
-                "Asignado a {0}, pero en {3} solo hay {2} del elemento: empieza en {1} (base {4} por encima de {0}).", args)
+                "Elemento asignado a {0}, pero en {3} solo hay {2} del elemento: empieza en {1} (base {4} por encima de {0}).", args)
             : F("Assigned to {0}, but only {2} of it is on {3}: it starts on {1} (base {4} below {0}).",
-                "Asignado a {0}, pero en {3} solo hay {2} del elemento: empieza en {1} (base {4} por debajo de {0}).", args);
+                "Elemento asignado a {0}, pero en {3} solo hay {2} del elemento: empieza en {1} (base {4} por debajo de {0}).", args);
     }
 
     // ---- rules.json problems (RuleSet) ----------------------------------------------------------
@@ -346,8 +346,8 @@ public static class Texts
     public static string RoomsNotPlaced(int n) => P(n,
         "Left out: {0} room not placed in any plan (only in schedules).",
         "Left out: {0} rooms not placed in any plan (only in schedules).",
-        "Excluida: {0} habitación que no está colocada en ninguna planta (solo en tablas de planificación).",
-        "Excluidas: {0} habitaciones que no están colocadas en ninguna planta (solo en tablas de planificación).");
+        "Excluida: {0} habitación que no está colocada en ninguna vista de planta (solo en tablas de planificación).",
+        "Excluidas: {0} habitaciones que no están colocadas en ninguna vista de planta (solo en tablas de planificación).");
 
     public static string RoomsNotEnclosed(int n) => P(n,
         "Left out: {0} room not enclosed (no area).",
