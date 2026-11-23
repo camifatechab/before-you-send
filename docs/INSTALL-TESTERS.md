@@ -19,6 +19,8 @@ and the reports are in Spanish; in any other language, they are in English.
 3. Double-click `install.cmd`. A black window shows what it did. Press any key to close it.
    - If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
      If it asks "Do you want to run this file?", click **Run**.
+   - If a red error says that running scripts is disabled on this system, the PC is managed by your
+     organisation: ask your IT team, or use a personal PC.
 4. Start Revit 2026. Revit says the add-in is not signed and asks whether to load
    "Before You Send". Choose **Always Load** (the first button). Revit then stops asking.
 
@@ -45,7 +47,7 @@ They open in Excel.
 The limits are in `rules.json`, in
 `%APPDATA%\Autodesk\Revit\Addins\2026\BeforeYouSend` (paste that into the File Explorer address bar).
 If you change it and later install a new version, your `rules.json` is kept and the new default is
-saved beside it as `rules.default.json`.
+saved beside it as `rules.default.json`. If you did not change it, the new default replaces it.
 
 Levels whose name contains one of the words in `ignoreLevels` (for example Parapet or Pretil) are not
 counted as floors. The match ignores upper and lower case and also finds the word inside longer names,

@@ -17,8 +17,10 @@ y los informes aparecen en español; en cualquier otro idioma, en inglés.
 1. Cierre Revit.
 2. Haga clic derecho en `BeforeYouSend-Revit2026.zip` y elija **Extraer todo**. Abra la carpeta extraída.
 3. Haga doble clic en `install.cmd`. Una ventana negra muestra lo que hizo. Presione cualquier tecla para cerrarla.
-   - Si Windows dice "Windows protegió su PC", haga clic en **Más información** y luego en **Ejecutar de todas formas**.
+   - Si Windows muestra "Windows protegió tu PC", haga clic en **Más información** y luego en **Ejecutar de todas formas**.
      Si pregunta "¿Desea ejecutar este archivo?", haga clic en **Ejecutar**.
+   - Si aparece un error en rojo que dice que la ejecución de scripts está deshabilitada en este sistema,
+     el equipo está administrado por su organización: consulte a su departamento de TI o use un equipo personal.
 4. Inicie Revit 2026. Revit avisa que el complemento no está firmado y pregunta si desea cargar
    "Before You Send". Elija **Cargar siempre** (el primer botón). Revit ya no volverá a preguntar.
 
@@ -45,7 +47,7 @@ Se abren en Excel.
 Los límites están en `rules.json`, en
 `%APPDATA%\Autodesk\Revit\Addins\2026\BeforeYouSend` (pegue esa ruta en la barra de direcciones del Explorador de archivos).
 Si lo cambia y más adelante instala una versión nueva, se conserva su `rules.json` y la nueva versión
-predeterminada se guarda a su lado como `rules.default.json`.
+predeterminada se guarda a su lado como `rules.default.json`. Si no lo cambió, la nueva versión predeterminada lo reemplaza.
 
 Los niveles cuyo nombre contiene una de las palabras de `ignoreLevels` (por ejemplo Parapet o Pretil) no se
 cuentan como plantas. La comparación no distingue mayúsculas de minúsculas y también encuentra la palabra dentro

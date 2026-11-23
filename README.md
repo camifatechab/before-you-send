@@ -84,6 +84,8 @@ Requirements: Windows, Revit 2026, the .NET 10 SDK.
 
 Run the tests with `dotnet test tests\ModelChecker.Core.Tests`.
 
+To make the zip for testers: `powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Contact "how testers reach you"` (optional `-OutDir <folder>`). The contact is written into the packaged guides only.
+
 ## 11. How to Use the Application
 
 1. Open a Revit project (for example the Snowdon Towers sample that ships with Revit 2026).
