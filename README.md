@@ -36,7 +36,8 @@ The right-level check groups levels into storeys (levels marked Building Story; 
 
 | Rule | Type | Status |
 |---|---|---|
-| Walls and doors are on the right level | level (geometric) | working |
+| Walls are on the right level | level (geometric) | working |
+| Doors are on the right level | level (geometric) | working |
 | Walls have a fire rating | required | working |
 | Rooms have a name | required | working |
 | Rooms have a number | required | working |
@@ -69,14 +70,14 @@ CheckRunner ─────────── all results ───────�
 
 ## 9. Technology Stack
 
-- C# on .NET 10 (the plugin) and .NET 8 (the checking library)
+- C# on .NET 8 (the plugin and the checking library), built against the Revit 2026 API reference package
 - Revit 2026 API (Autodesk)
 - `System.Text.Json` for the rules file
 - xUnit for tests
 
 ## 10. Installation / Setup Instructions
 
-Requirements: Windows, Revit 2026, the .NET 10 SDK.
+Requirements to build: Windows, Revit 2026, the .NET 8 SDK or newer. Testers who use the install zip need nothing else.
 
 1. Close Revit.
 2. In this folder, run `powershell -ExecutionPolicy Bypass -File scripts\install.ps1`.
@@ -113,7 +114,7 @@ Everything else passes. The button refuses to run in a project that already has 
 
 ## 13. Known Limitations
 
-- The right-level check is a rule of thumb with settings (1.5 m storey merge, 300 mm tolerance). Split-level buildings (several blocks with their own levels) and multi-storey walls give "to review" results that need a person's judgement. Tested so far on Autodesk's Snowdon Towers sample and the planted test model.
+- The right-level check is a rule of thumb with settings (1.5 m storey merge, 300 mm tolerance). Split-level buildings (several blocks with their own levels) and multi-storey walls give "to review" results that need a person's judgement. Tested so far on Autodesk's Snowdon Towers sample, the Golden Nugget sample and the planted test model.
 - Data rules check that a value is present, not that it is correct, and apply to every element of a category (no filter yet, e.g. not every wall needs a fire rating).
 - Checking native Revit parameters approximates, but is not the same as, what an exported IFC file will contain.
 - Only Revit 2026; property names that are not built in depend on the Revit language.
