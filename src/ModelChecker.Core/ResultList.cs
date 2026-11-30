@@ -2,7 +2,9 @@ namespace ModelChecker.Core;
 
 /// <summary>
 /// Prepares results for the results panel: keeps only the chosen statuses and sorts them worst first
-/// (fail, to review, cannot check, pass), then by rule and element name. No Revit here, so it is tested.
+/// (fail, to review, cannot check, pass), then by rule in rules.json order (the order the checker
+/// produced them in, the same as the summary and the rule list), then by element name. No Revit here,
+/// so it is tested.
 /// </summary>
 public static class ResultList
 {
@@ -16,14 +18,23 @@ public static class ResultList
     };
 
     /// <summary>The results to list. <paramref name="ruleId"/> null means all rules.</summary>
-    public static IReadOnlyList<CheckResult> Rows(IEnumerable<CheckResult> results, IReadOnlySet<Status> show, string? ruleId = null) =>
-        ForRule(results, ruleId)
+    public static IReadOnlyList<CheckResult> Rows(IEnumerable<CheckResult> results, IReadOnlySet<Status> show, string? ruleId = null)
+    {
+        var all = results.ToList();
+        // Checker.Run produces results rule by rule in rules.json order, so the first time a rule
+        // appears gives its place.
+        var ruleOrder = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var r in all)
+            ruleOrder.TryAdd(r.RuleId, ruleOrder.Count);
+
+        return ForRule(all, ruleId)
             .Where(r => show.Contains(r.Status))
             .OrderBy(r => Severity(r.Status))
-            .ThenBy(r => r.RuleTitle, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(r => ruleOrder[r.RuleId])
             .ThenBy(r => r.ElementName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(r => r.ElementId)
             .ToList();
+    }
 
     /// <summary>Only the results of one rule; null means all rules.</summary>
     public static IEnumerable<CheckResult> ForRule(IEnumerable<CheckResult> results, string? ruleId) =>

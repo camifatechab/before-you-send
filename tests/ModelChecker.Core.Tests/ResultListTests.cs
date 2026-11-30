@@ -4,17 +4,18 @@ namespace ModelChecker.Core.Tests;
 
 public class ResultListTests
 {
-    private static CheckResult R(long id, Status s, string rule = "Rule A", string name = "Wall") =>
-        new("r", rule, id, "Walls", name, "L1", s, "msg");
+    /// <summary>Rule "z" comes first in these results (as in rules.json), although its title sorts last.</summary>
+    private static CheckResult R(long id, Status s, string rule = "z", string name = "Wall") =>
+        new(rule, "Title " + rule, id, "Walls", name, "L1", s, "msg");
 
     private static readonly CheckResult[] Mixed =
     {
-        R(1, Status.Pass), R(2, Status.CannotCheck), R(3, Status.Fail, "Rule B"),
-        R(4, Status.Warning), R(5, Status.Fail, "Rule A", "Zeta"), R(6, Status.Fail, "Rule A", "Alpha"),
+        R(1, Status.Pass), R(2, Status.CannotCheck), R(3, Status.Fail, "a"),
+        R(4, Status.Warning), R(5, Status.Fail, "z", "Zeta"), R(6, Status.Fail, "z", "Alpha"),
     };
 
     [Fact]
-    public void Rows_are_sorted_worst_first_then_by_rule_and_name()
+    public void Rows_are_sorted_worst_first_then_in_rules_json_order_then_by_name()
     {
         var all = new HashSet<Status>(Enum.GetValues<Status>());
         var ids = ResultList.Rows(Mixed, all).Select(r => r.ElementId).ToArray();
