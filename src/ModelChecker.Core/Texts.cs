@@ -344,6 +344,49 @@ public static class Texts
 
     public static string NoProblems => T("No problems found.", "No se encontraron problemas.");
 
+    // ---- Overview: the calm headline and the per-rule summary (Overview) ---------------------------
+
+    public static string LevelsOk => T("No element is on the wrong level.", "Ningún elemento está en el nivel incorrecto.");
+
+    /// <summary>The level headline when level rules found elements but could check none of them.</summary>
+    public static string LevelsNotChecked => T("Levels could not be checked; see the list.", "No se pudieron revisar los niveles; vea la lista.");
+
+    public static string OnWrongLevel(int n) => P(n,
+        "{0} element is on the wrong level.", "{0} elements are on the wrong level.",
+        "{0} elemento está en el nivel incorrecto.", "{0} elementos están en el nivel incorrecto.");
+
+    /// <summary>The level headline when no element is on the wrong level but some are to review.</summary>
+    public static string LevelsToReview(int n) => P(n,
+        "No element is on the wrong level; {0} to review.", "No element is on the wrong level; {0} to review.",
+        "Ningún elemento está en el nivel incorrecto; hay {0} por revisar.", "Ningún elemento está en el nivel incorrecto; hay {0} por revisar.");
+
+    /// <summary>After the level headline: how many of the other rules have fails or items to review.</summary>
+    public static string OtherRules(int n) => n == 0
+        ? T("No other rule needs attention.", "Ninguna otra regla requiere atención.")
+        : P(n, "{0} other rule needs attention.", "{0} other rules need attention.",
+            "Otra regla requiere atención.", "Otras {0} reglas requieren atención.");
+
+    /// <summary>One count in a rule's summary line, worded for the kind of rule: "17 below the minimum".</summary>
+    public static string SummaryCount(RuleType type, Status s, int n) => s switch
+    {
+        Core.Status.Pass => F("{0} OK", "{0} sin problemas", n),
+        Core.Status.Warning => F("{0} to review", "{0} por revisar", n),
+        Core.Status.CannotCheck => F("{0} not checked", "{0} sin verificar", n),
+        _ => type switch
+        {
+            RuleType.Level => F("{0} on the wrong level", "{0} en el nivel incorrecto", n),
+            // A required rule only fails when the property is there but empty; a missing property is "not checked".
+            RuleType.Required => F("{0} empty", "{0} sin valor", n),
+            _ => F("{0} below the minimum", "{0} por debajo del mínimo", n),
+        },
+    };
+
+    /// <summary>A rule's summary line: "Walls are on the right level — 266 OK · 2 not checked".</summary>
+    public static string SummaryLine(string title, string counts) => F("{0} — {1}", "{0} — {1}", title, counts);
+
+    public static string SummaryNoElements(string title) =>
+        F("{0} — no elements of this kind", "{0} — no hay elementos de este tipo", title);
+
     /// <summary>Rules whose category this plugin cannot read. Both lists are rules.json keys, shown as written.</summary>
     public static string UnsupportedCategories(int count, string categories, string supported) => P(count,
         "Not checked, category not supported: {1}. Use {2} (these English names work in any Revit language).",
@@ -396,8 +439,7 @@ public static class Texts
     public static string Checked(string model, DateTime at) =>
         F("{0} · checked {1:HH:mm:ss}", "{0} · revisado {1:HH:mm:ss}", model, at);
 
-    public static string CountsNote => T("Counts are checks: one element can fail more than one rule.",
-        "Las cifras cuentan resultados por regla: un mismo elemento puede no cumplir más de una regla.");
+    public static string SummaryLineTip => T("Show this rule in the list below", "Mostrar esta regla en la lista de abajo");
 
     public static string CheckAgain => T("Check again", "Revisar de nuevo");
     public static string CheckAgainTip => T("Run the check again after fixing", "Vuelve a ejecutar la revisión después de corregir");

@@ -13,9 +13,9 @@ using Grid = System.Windows.Controls.Grid;
 namespace ModelChecker.Revit;
 
 /// <summary>
-/// The dockable "Before You Send" panel: headline, rule choice, status filters, one entry per result
-/// (worst first), click an entry to zoom to the element, and buttons to check again, colour the view,
-/// clear colours and open the report.
+/// The dockable "Before You Send" panel: headline, one summary line per rule (click one to show that
+/// rule), rule choice, status filters, one entry per result (worst first), click an entry to zoom to the
+/// element, and buttons to check again, colour the view, clear colours and open the report.
 ///
 /// The panel lives outside Revit's command context, so every action that touches Revit is passed to
 /// Revit through an ExternalEvent (Revit runs it when it is safe to do so).
@@ -119,6 +119,7 @@ public sealed class ResultsPage : Page
     private static readonly Brush Amber = new SolidColorBrush(Color.FromRgb(176, 120, 0));
     private static readonly Brush Grey = new SolidColorBrush(Color.FromRgb(110, 110, 110));
     private static readonly Brush Green = new SolidColorBrush(Color.FromRgb(30, 130, 60));
+    private static readonly Brush DarkText = new SolidColorBrush(Color.FromRgb(34, 34, 34));
 
     /// <summary>
     /// Each result takes two lines: status, element and level on the first, the problem underneath
@@ -154,7 +155,16 @@ public sealed class ResultsPage : Page
     private readonly TextBlock headline = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Text = Texts.FirstHeadline };
     private readonly TextBlock meta = new() { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap };
     private readonly ComboBox ruleChoice = new() { Margin = new Thickness(0, 2, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private readonly TextBlock countsNote = new() { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap, Text = Texts.CountsNote };
+    /// <summary>One line per rule. Capped in height so the results list below always keeps room.</summary>
+    private readonly StackPanel summaryLines = new();
+    private readonly ScrollViewer summaryBox = new()
+    {
+        MaxHeight = 220,
+        Margin = new Thickness(0, 6, 0, 0),
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        Visibility = Visibility.Collapsed,
+    };
     private readonly CheckBox showFail = new() { IsChecked = true, Margin = new Thickness(0, 0, 10, 0) };
     private readonly CheckBox showReview = new() { IsChecked = true, Margin = new Thickness(0, 0, 10, 0) };
     private readonly CheckBox showUnread = new() { IsChecked = false, Margin = new Thickness(0, 0, 10, 0) };
@@ -213,15 +223,17 @@ public sealed class ResultsPage : Page
 
         var hint = new TextBlock { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap, Text = Texts.RowHint };
 
+        summaryBox.Content = summaryLines;
+
         var top = new StackPanel { Margin = new Thickness(10, 10, 10, 0) };
         top.Children.Add(title);
         top.Children.Add(headline);
+        top.Children.Add(summaryBox);
         top.Children.Add(meta);
         top.Children.Add(buttons);
         top.Children.Add(ruleLabel);
         top.Children.Add(ruleChoice);
         top.Children.Add(filters);
-        top.Children.Add(countsNote);
 
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -247,12 +259,56 @@ public sealed class ResultsPage : Page
     {
         outcome = result;
         headline.Text = result.Headline;
-        headline.Foreground = result.FailingCount > 0 ? Red : Brushes.Black;
+        headline.Foreground = result.HeadlineIsAlarm ? Red : Brushes.Black;
         meta.Text = Texts.Checked(result.ModelTitle, result.CheckedAt) +
                     (result.ReportPath == null ? " · " + result.ReportNote : "");
         openReport.IsEnabled = result.ReportPath != null;
+        ShowSummary(Overview.Lines(result.Summary));
         RebuildRules();
         ShowRule();
+    }
+
+    /// <summary>
+    /// The summary under the headline: a coloured sign (red ✗, amber !, green ✓, grey –) and the rule's
+    /// counts in dark text, wrapped to the panel's width. Clicking a line chooses that rule below.
+    /// </summary>
+    private void ShowSummary(IReadOnlyList<SummaryLine> lines)
+    {
+        summaryLines.Children.Clear();
+        foreach (var line in lines)
+        {
+            var sign = new TextBlock
+            {
+                Text = line.Symbol,
+                Width = 16,
+                FontWeight = FontWeights.Bold,
+                Foreground = line.Icon switch
+                {
+                    SummaryIcon.Problem => Red,
+                    SummaryIcon.Attention => Amber,
+                    SummaryIcon.Ok => Green,
+                    _ => Grey,
+                },
+            };
+            var text = new TextBlock { Text = line.Text, TextWrapping = TextWrapping.Wrap, Foreground = DarkText };
+            DockPanel.SetDock(sign, Dock.Left);
+
+            var row = new DockPanel { Margin = new Thickness(0, 1, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Texts.SummaryLineTip };
+            row.Children.Add(sign);
+            row.Children.Add(text);
+            var ruleId = line.RuleId;
+            row.MouseLeftButtonUp += (_, _) => ChooseRule(ruleId);
+            summaryLines.Children.Add(row);
+        }
+        summaryBox.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Chooses a rule in the rule list (which then updates the filters and the list).</summary>
+    private void ChooseRule(string ruleId)
+    {
+        var choice = ruleChoice.Items.Cast<RuleChoice>().FirstOrDefault(c => c.Id == ruleId);
+        if (choice != null)
+            ruleChoice.SelectedItem = choice;
     }
 
     /// <summary>The chosen rule's id, or null for all rules.</summary>

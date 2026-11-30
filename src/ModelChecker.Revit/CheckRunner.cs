@@ -16,7 +16,12 @@ public sealed class CheckOutcome
     public DateTime CheckedAt { get; init; } = DateTime.Now;
     public IReadOnlyList<CheckResult> Results { get; init; } = Array.Empty<CheckResult>();
     public IReadOnlyList<RuleSummary> Summary { get; init; } = Array.Empty<RuleSummary>();
+    /// <summary>The verdict, with the notes on what was left out on the lines below it.</summary>
     public string Headline { get; init; } = "";
+
+    /// <summary>Red headline: something is on the wrong level (or, without level rules, anything failed).</summary>
+    public bool HeadlineIsAlarm { get; init; }
+
     public string SummaryText { get; init; } = "";
     public string ReportNote { get; init; } = "";
     public string? ReportPath { get; init; }
@@ -64,44 +69,23 @@ public static class CheckRunner
         if (selectFailing)
             uidoc.Selection.SetElementIds(failing);
 
-        var toReview = results.Where(r => r.Status == Status.Warning).Select(r => r.ElementId).Distinct().Count();
-        var unread = results.Where(r => r.Status == Status.CannotCheck).Select(r => r.ElementId).Distinct().Count();
-
         var unsupported = UnsupportedCategories(rules);
         var notes = Notes(unsupported, collected.RoomsNotPlaced, collected.RoomsNotEnclosed);
-        var headline = Headline(summary.Sum(s => s.Total), failing.Count, toReview, unread, unsupported.Count > 0);
+        var headline = Overview.Headline(summary, results, unsupported.Count > 0);
 
         return new CheckOutcome
         {
             ModelTitle = doc.Title,
             Results = results,
             Summary = summary,
-            Headline = notes.Count == 0 ? headline : headline + "\n" + string.Join("\n", notes),
+            Headline = notes.Count == 0 ? headline.Text : headline.Text + "\n" + string.Join("\n", notes),
+            HeadlineIsAlarm = headline.IsAlarm,
             // The notes are already under the headline; the summary does not repeat them.
             SummaryText = SummaryText(summary, results),
             ReportNote = reportNote,
             ReportPath = reportPath,
             FailingCount = failing.Count,
         };
-    }
-
-    /// <summary>Counts for one rule, worst first, leaving out zeros: "2 fail · 1 to review · 67 pass".</summary>
-    public static string Counts(RuleSummary s)
-    {
-        var parts = ResultList.CountParts(s, includePass: true);
-        return parts.Count == 0 ? Texts.NoElementsOfThisKind : string.Join(" · ", parts);
-    }
-
-    /// <summary>The one-line verdict. "No problems found" is only said when everything was checked and passed.</summary>
-    private static string Headline(int checkedCount, int failing, int toReview, int unread, bool anyUnsupported)
-    {
-        if (checkedCount == 0)
-            return anyUnsupported ? Texts.NothingCheckedUnsupported : Texts.NothingChecked;
-        if (failing > 0)
-            return Texts.Failing(failing);
-        if (toReview > 0 || unread > 0)
-            return Texts.NoFails(toReview, unread);
-        return Texts.NoProblems;
     }
 
     /// <summary>Rule categories in rules.json that this plugin cannot read, as written there.</summary>
@@ -128,17 +112,16 @@ public static class CheckRunner
     }
 
     /// <summary>
-    /// Per-rule counts with one example each (used if the panel cannot be shown). The notes on what was
-    /// left out are not part of it: the dialog shows them once, under the headline.
+    /// The panel's summary lines with one example each (used if the panel cannot be shown). The notes on
+    /// what was left out are not part of it: the dialog shows them once, under the headline.
     /// </summary>
     private static string SummaryText(IReadOnlyList<RuleSummary> summary, IReadOnlyList<CheckResult> results)
     {
         var text = new StringBuilder();
-        foreach (var s in summary)
+        foreach (var line in Overview.Lines(summary))
         {
-            text.AppendLine(s.Rule.DisplayTitle);
-            text.AppendLine("    " + Counts(s));
-            var example = results.Where(r => r.RuleId == s.Rule.Id && r.Status != Status.Pass)
+            text.AppendLine(line.ToString());
+            var example = results.Where(r => r.RuleId == line.RuleId && r.Status != Status.Pass)
                 .OrderBy(r => ResultList.Severity(r.Status)).FirstOrDefault();
             if (example != null)
                 text.AppendLine("    " + Texts.Example(example.ElementName, example.ElementId, example.Message));
