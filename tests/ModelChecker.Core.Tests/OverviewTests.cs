@@ -34,7 +34,7 @@ public class OverviewTests
         Overview.Headline(Checker.Summarise(rules ?? Shipped, results), results);
 
     [Fact]
-    public void Real_case_in_English_reads_levels_ok_and_names_the_two_other_rules()
+    public void Real_case_in_English_reads_no_element_on_the_wrong_level_and_names_the_two_other_rules()
     {
         using var _ = Texts.Use(Language.English);
         var results = RealCase();
@@ -48,7 +48,7 @@ public class OverviewTests
             "✓ Rooms have a number — 40 OK",
             "✗ Doors are at least 900 mm wide — 17 below the minimum · 42 OK",
         }, LinesOf(results));
-        Assert.Equal(new Headline("Levels are OK. 2 other rules need attention.", false), HeadlineOf(results));
+        Assert.Equal(new Headline("No element is on the wrong level. 2 other rules need attention.", false), HeadlineOf(results));
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class OverviewTests
             "✓ Las habitaciones tienen número — 40 sin problemas",
             "✗ Las puertas miden al menos 900 mm de ancho — 17 por debajo del mínimo · 42 sin problemas",
         }, LinesOf(results));
-        Assert.Equal(new Headline("Los niveles están bien. Otras 2 reglas requieren atención.", false), HeadlineOf(results));
+        Assert.Equal(new Headline("Ningún elemento está en el nivel incorrecto. Otras 2 reglas requieren atención.", false), HeadlineOf(results));
     }
 
     [Fact]
@@ -91,14 +91,14 @@ public class OverviewTests
 
         using (Texts.Use(Language.English))
         {
-            Assert.Equal(new Headline("3 elements are on the wrong level. Nothing else to fix.", true), HeadlineOf(results));
+            Assert.Equal(new Headline("3 elements are on the wrong level. No other rule needs attention.", true), HeadlineOf(results));
             Assert.Equal("✗ Walls are on the right level — 2 on the wrong level · 10 OK", LinesOf(results)[0]);
             Assert.Equal("✗ Doors are on the right level — 1 on the wrong level", LinesOf(results)[1]);
             Assert.Equal("– Rooms have a name — no elements of this kind", LinesOf(results)[3]);
         }
         using (Texts.Use(Language.Spanish))
         {
-            Assert.Equal(new Headline("3 elementos están en el nivel incorrecto. No hay nada más que corregir.", true), HeadlineOf(results));
+            Assert.Equal(new Headline("3 elementos están en el nivel incorrecto. Ninguna otra regla requiere atención.", true), HeadlineOf(results));
             Assert.Equal("✗ Los muros están en el nivel correcto — 2 en el nivel incorrecto · 10 sin problemas", LinesOf(results)[0]);
         }
     }
@@ -117,6 +117,29 @@ public class OverviewTests
     }
 
     [Fact]
+    public void Level_rules_with_only_not_checked_results_do_not_say_the_levels_are_fine()
+    {
+        var results = Some("walls-right-level", Status.CannotCheck, 3, 1)
+            .Concat(Some("doors-right-level", Status.CannotCheck, 2, 1001))
+            .Concat(Some("wall-fire-rating", Status.Fail, 3, 1))
+            .Concat(Some("door-min-width", Status.Fail, 1, 1001))
+            .ToList();
+
+        using (Texts.Use(Language.English))
+        {
+            Assert.Equal(new Headline("Levels could not be checked; see the list. 2 other rules need attention.", false), HeadlineOf(results));
+            Assert.Equal("– Walls are on the right level — 3 not checked", LinesOf(results)[0]);
+        }
+        using (Texts.Use(Language.Spanish))
+            Assert.Equal("No se pudieron revisar los niveles; vea la lista. Otras 2 reglas requieren atención.", HeadlineOf(results).Text);
+
+        // Only level results, all not checked: still no all-clear.
+        var levelsOnly = Some("walls-right-level", Status.CannotCheck, 2, 1).ToList();
+        using (Texts.Use(Language.English))
+            Assert.Equal(new Headline("Levels could not be checked; see the list. No other rule needs attention.", false), HeadlineOf(levelsOnly));
+    }
+
+    [Fact]
     public void Level_items_to_review_are_named_but_not_red()
     {
         var results = Some("walls-right-level", Status.Warning, 2, 1)
@@ -125,11 +148,11 @@ public class OverviewTests
 
         using (Texts.Use(Language.English))
         {
-            Assert.Equal(new Headline("No element is on the wrong level; 2 to review. Nothing else to fix.", false), HeadlineOf(results));
+            Assert.Equal(new Headline("No element is on the wrong level; 2 to review. No other rule needs attention.", false), HeadlineOf(results));
             Assert.Equal("! Walls are on the right level — 2 to review · 5 OK", LinesOf(results)[0]);
         }
         using (Texts.Use(Language.Spanish))
-            Assert.Equal("Ningún elemento está en el nivel incorrecto; hay 2 por revisar. No hay nada más que corregir.", HeadlineOf(results).Text);
+            Assert.Equal("Ningún elemento está en el nivel incorrecto; hay 2 por revisar. Ninguna otra regla requiere atención.", HeadlineOf(results).Text);
     }
 
     private static readonly RuleSet NoLevelRules = RuleSet.Load("""

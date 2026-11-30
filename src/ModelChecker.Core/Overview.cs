@@ -70,8 +70,9 @@ public static class Overview
     }
 
     /// <summary>
-    /// The verdict. When level rules checked something, it leads with them ("Levels are OK." or
-    /// "3 elements are on the wrong level.") and adds how many other rules need attention; it is red
+    /// The verdict. When level rules found elements, it leads with them ("No element is on the wrong
+    /// level.", "3 elements are on the wrong level." or, when none could be checked, "Levels could not
+    /// be checked; see the list.") and adds how many other rules need attention; it is red
     /// only when something is on the wrong level. Without level rules it counts failing elements as
     /// before, red when anything failed.
     /// </summary>
@@ -81,15 +82,19 @@ public static class Overview
         if (summary.Sum(s => s.Total) == 0)
             return new Headline(anyUnsupported ? Texts.NothingCheckedUnsupported : Texts.NothingChecked, false);
 
-        var levelRules = summary.Where(s => s.Rule.Type == RuleType.Level && s.Total > 0)
+        var anyLevelElements = summary.Any(s => s.Rule.Type == RuleType.Level && s.Total > 0);
+        // A level rule counts only when it checked something: "not checked" alone confirms nothing.
+        var levelRules = summary.Where(s => s.Rule.Type == RuleType.Level && s.Total - s.CannotCheck > 0)
             .Select(s => s.Rule.Id).ToHashSet(StringComparer.Ordinal);
-        if (levelRules.Count == 0)
+        if (!anyLevelElements)
             return HeadlineWithoutLevels(list);
 
         int Elements(Status status) => list.Where(r => levelRules.Contains(r.RuleId) && r.Status == status)
             .Select(r => r.ElementId).Distinct().Count();
 
         var others = Texts.OtherRules(summary.Count(s => s.Rule.Type != RuleType.Level && (s.Fail > 0 || s.Warning > 0)));
+        if (levelRules.Count == 0)
+            return new Headline(Texts.LevelsNotChecked + " " + others, false);
         var wrong = Elements(Status.Fail);
         if (wrong > 0)
             return new Headline(Texts.OnWrongLevel(wrong) + " " + others, true);

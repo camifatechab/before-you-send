@@ -346,7 +346,10 @@ public static class Texts
 
     // ---- Overview: the calm headline and the per-rule summary (Overview) ---------------------------
 
-    public static string LevelsOk => T("Levels are OK.", "Los niveles están bien.");
+    public static string LevelsOk => T("No element is on the wrong level.", "Ningún elemento está en el nivel incorrecto.");
+
+    /// <summary>The level headline when level rules found elements but could check none of them.</summary>
+    public static string LevelsNotChecked => T("Levels could not be checked; see the list.", "No se pudieron revisar los niveles; vea la lista.");
 
     public static string OnWrongLevel(int n) => P(n,
         "{0} element is on the wrong level.", "{0} elements are on the wrong level.",
@@ -359,7 +362,7 @@ public static class Texts
 
     /// <summary>After the level headline: how many of the other rules have fails or items to review.</summary>
     public static string OtherRules(int n) => n == 0
-        ? T("Nothing else to fix.", "No hay nada más que corregir.")
+        ? T("No other rule needs attention.", "Ninguna otra regla requiere atención.")
         : P(n, "{0} other rule needs attention.", "{0} other rules need attention.",
             "Otra regla requiere atención.", "Otras {0} reglas requieren atención.");
 

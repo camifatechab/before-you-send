@@ -47,7 +47,7 @@ The right-level check is the core of the project. The data checks (fire rating, 
 
 ## 7. Output
 
-- The **Before You Send panel** (docked in Revit): a headline that leads with the level check ("Levels are OK." or "3 elements are on the wrong level.", red only then), one summary line per rule in rules.json order (click one to show that rule), filters (fail, to review, cannot check, pass), and one row per result: worst first, then in rules.json order, then by element name. Clicking a row selects the element and zooms to it.
+- The **Before You Send panel** (docked in Revit): a headline that leads with the level check ("No element is on the wrong level." or "3 elements are on the wrong level.", red only then; "Levels could not be checked" when none could be), one summary line per rule in rules.json order (click one to show that rule), filters (fail, to review, cannot check, pass), and one row per result: worst first, then in rules.json order, then by element name. Clicking a row selects the element and zooms to it.
 - **Rule** (panel list): show all rules, or one rule on its own with its counts.
 - **Colour in view** (panel button): fail = red, to review = yellow in the active view, for the chosen rule only. This is a view setting, not a change to the elements; **Clear colours** puts back the colours the elements had before, in every view that was coloured. **Check again** updates the colours to the new results.
 - The failing elements selected in the model.
