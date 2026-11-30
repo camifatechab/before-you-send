@@ -218,6 +218,9 @@ public sealed class ResultsPage : Page
     private readonly TextBlock selectLink = new() { FontSize = 11, Margin = new Thickness(0, 2, 12, 0) };
     private readonly TextBlock stopLink = new() { FontSize = 11, Margin = new Thickness(0, 2, 0, 0) };
     private long shownId;
+
+    /// <summary>True while the shown element is magenta in the view (not only selected).</summary>
+    private bool shownMagenta;
     private string? headlineBefore;
     private Brush? headlineBrushBefore;
     private CheckOutcome? outcome;
@@ -266,9 +269,10 @@ public sealed class ResultsPage : Page
             if ((e.OriginalSource as FrameworkElement)?.DataContext is ResultRow row)
                 ShowRow(row);
         };
+        // Enter only, not the arrow keys: each show is an Undo step and marks the model as changed.
         list.KeyUp += (_, e) =>
         {
-            if (e.Key is Key.Up or Key.Down or Key.Enter && list.SelectedItem is ResultRow row)
+            if (e.Key == Key.Enter && list.SelectedItem is ResultRow row)
                 ShowRow(row);
         };
 
@@ -326,8 +330,10 @@ public sealed class ResultsPage : Page
         headline.Foreground = result.HeadlineIsAlarm ? Red : Brushes.Black;
         checkButton.Content = Texts.CheckAgain;
         checkButton.ToolTip = Texts.CheckAgainTip;
-        // The Showing line is not hidden here: after the ribbon's Check model (a read-only command that
-        // cannot change the view) the shown element keeps its magenta, and the line still names it.
+        // After the ribbon's Check model (a read-only command that cannot change the view) the shown element
+        // keeps its magenta, but its old status may be out of date: the line then only says it is still shown.
+        if (showingBox.Visibility == Visibility.Visible)
+            StillShownFromBefore();
         meta.Text = Texts.Checked(result.ModelTitle, result.CheckedAt) +
                     (result.ReportPath == null ? " · " + result.ReportNote : "");
         openReport.IsEnabled = result.ReportPath != null;
@@ -349,9 +355,27 @@ public sealed class ResultsPage : Page
         showingText.Foreground = pass ? Green : DarkText;
         showingNote.Text = "";
         showingNote.Visibility = Visibility.Collapsed;
+        selectLink.Visibility = Visibility.Visible;
         stopLink.Visibility = Visibility.Collapsed;
+        shownMagenta = false;
         showingBox.Visibility = Visibility.Visible;
         ResultsPanel.RequestZoom(row.Id);
+    }
+
+    /// <summary>A new check ran: no old status in the line, only that the magenta is still there.</summary>
+    private void StillShownFromBefore()
+    {
+        if (!shownMagenta)
+        {
+            HideShowing(); // only selected: nothing is left in the view to explain
+            return;
+        }
+        showingText.Text = Texts.StillShownFromBefore;
+        showingText.Foreground = DarkText;
+        showingNote.Text = "";
+        showingNote.Visibility = Visibility.Collapsed;
+        selectLink.Visibility = Visibility.Collapsed;
+        stopLink.Visibility = Visibility.Visible;
     }
 
     /// <summary>What Revit did with the element; Stop showing only while it is magenta.</summary>
@@ -362,6 +386,7 @@ public sealed class ResultsPage : Page
         showingNote.Text = note;
         showingNote.Visibility = string.IsNullOrEmpty(note) ? Visibility.Collapsed : Visibility.Visible;
         stopLink.Visibility = highlighted ? Visibility.Visible : Visibility.Collapsed;
+        shownMagenta = highlighted;
     }
 
     internal void HideShowing()
@@ -369,6 +394,7 @@ public sealed class ResultsPage : Page
         showingBox.Visibility = Visibility.Collapsed;
         showingText.Text = "";
         showingNote.Text = "";
+        shownMagenta = false;
     }
 
     /// <summary>Check model / Check again: says "Checking…" at once, so the click never looks dead.</summary>

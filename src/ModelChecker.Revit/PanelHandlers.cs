@@ -72,8 +72,12 @@ public sealed class ZoomHandler : IExternalEventHandler
             }
 
             string note;
-            var highlighted = Highlight.IsShowing(doc, view, id) // the same row again: only zoom
-                              || (Highlight.CanPaint(doc, view) && Highlight.Paint(doc, view, id));
+            // Revit draws a room only through its Interior Fill and Reference subcategories, which are off
+            // by default, so magenta would not show; selecting draws its boundary and cross instead.
+            var isRoom = element is Autodesk.Revit.DB.Architecture.Room;
+            var highlighted = !isRoom
+                              && (Highlight.IsShowing(doc, view, id) // the same row again: only zoom
+                                  || (Highlight.CanPaint(doc, view) && Highlight.Paint(doc, view, id)));
             if (highlighted)
             {
                 // Revit's selection colour would hide the magenta.
@@ -84,7 +88,7 @@ public sealed class ZoomHandler : IExternalEventHandler
             {
                 Highlight.Drop(uidoc);
                 uidoc.Selection.SetElementIds(ids);
-                note = Texts.NoHighlightOnlySelected;
+                note = isRoom ? Texts.RoomOnlySelected : Texts.NoHighlightOnlySelected;
             }
 
             if (!Highlight.ZoomAround(uidoc, view, element))

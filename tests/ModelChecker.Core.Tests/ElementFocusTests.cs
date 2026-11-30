@@ -44,7 +44,9 @@ public sealed class ElementFocusTests
             ElementFocus.InfoLine("RC 10cm", "B1F", Status.Pass, "En B1F, como está asignado."));
         Assert.Equal("Mostrando: Puerta 7 · Por revisar: revisar.",
             ElementFocus.InfoLine("Puerta 7", " ", Status.Warning, "revisar."));
-        Assert.Equal("Se muestra en magenta en la vista.", Texts.ShownInMagenta);
+        Assert.Equal("Se muestra en magenta en la vista. Pulse Dejar de mostrar antes de guardar.", Texts.ShownInMagenta);
+        Assert.StartsWith("Las habitaciones no admiten el magenta", Texts.RoomOnlySelected);
+        Assert.StartsWith("Sigue en magenta", Texts.StillShownFromBefore);
         Assert.Equal("Revisar modelo", Texts.CheckModelFirst);
         Assert.Equal("Revisando…", Texts.Checking);
     }

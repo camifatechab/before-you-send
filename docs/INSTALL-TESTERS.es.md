@@ -30,11 +30,12 @@ Ahora tiene una ficha **Before You Send** en la cinta de opciones.
 
 1. Cree un proyecto nuevo y vacío: **Archivo > Nuevo > Proyecto**, con una plantilla métrica
    (por ejemplo DefaultMetric).
-2. Haga clic en **Before You Send > Prueba > Crear modelo de prueba**. Dibuja un modelo pequeño con tres
+2. En la pestaña **Before You Send**, abra la flecha pequeña bajo el panel **Revisar** y haga clic en **Crear modelo de prueba (demo)**. Dibuja un modelo pequeño con tres
    errores intencionales. Solo funciona en un proyecto vacío, así que nunca modifica su propio trabajo.
 3. Haga clic en **Before You Send > Revisar > Revisar modelo**. El panel de resultados debería mostrar tres fallas:
    un muro sin valor de Resistencia al fuego, una puerta de menos de 900 mm de ancho y un muro en el nivel equivocado.
-4. Haga clic en una fila para hacer zoom en el elemento. Pruebe **Colorear en la vista**, **Quitar colores** y **Revisar de nuevo**.
+4. Haga clic en una fila para mostrar el elemento en magenta y hacer zoom. Pruebe **Colorear en la vista**, **Quitar colores** y **Revisar de nuevo**.
+   Antes de guardar, pulse **Dejar de mostrar** o **Quitar colores**: si no, el magenta y los colores se guardan en el archivo.
 5. Después pruébelo en uno de sus propios proyectos (en una copia, si lo prefiere).
 
 ## Dónde se guardan los informes

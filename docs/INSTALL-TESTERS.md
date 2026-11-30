@@ -34,7 +34,8 @@ You now have a **Before You Send** tab in the ribbon.
    mistakes. It only runs in an empty project, so it never changes your own work.
 3. Click **Before You Send > Check > Check model**. The results panel should show three fails:
    a wall with no fire rating, a door narrower than 900 mm, and a wall on the wrong level.
-4. Click a row to zoom to the element. Try **Colour in view**, **Clear colours** and **Check again**.
+4. Click a row to show the element in magenta and zoom to it. Try **Colour in view**, **Clear colours** and **Check again**.
+   Before you save, click **Stop showing** or **Clear colours**: otherwise the magenta and the colours are saved in the file.
 5. Then try it on one of your own projects (a copy, if you prefer).
 
 ## Where the reports go

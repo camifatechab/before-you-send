@@ -482,11 +482,22 @@ public static class Texts
     /// <summary>Added to the line for a pass row, so a correct element is not mistaken for a problem.</summary>
     public static string NothingToFix => T("Nothing to fix here.", "No hay nada que corregir.");
 
-    public static string ShownInMagenta => T("Shown in magenta in the view.", "Se muestra en magenta en la vista.");
-    public static string NotVisibleOnlySelected => T("Not visible in this view: only selected.", "No se ve en esta vista: solo queda seleccionado.");
+    public static string ShownInMagenta => T("Shown in magenta in the view. Stop showing before you save.",
+        "Se muestra en magenta en la vista. Pulse Dejar de mostrar antes de guardar.");
 
-    public static string NoHighlightOnlySelected => T("This view cannot show the magenta: only selected.",
-        "Esta vista no puede mostrar el magenta: solo queda seleccionado.");
+    public static string NotVisibleOnlySelected => T("Not drawn in this view, so it is only selected (Revit may open another view).",
+        "No aparece en esta vista: solo queda seleccionado (Revit puede abrir otra vista).");
+
+    public static string NoHighlightOnlySelected => T("This view cannot show magenta, so the element is selected (blue outline) instead.",
+        "Esta vista no admite el magenta: el elemento queda seleccionado (contorno azul).");
+
+    /// <summary>Rooms are drawn only through subcategories that are off by default, so they are selected instead.</summary>
+    public static string RoomOnlySelected => T("Rooms cannot show magenta, so the room is selected (blue outline) instead.",
+        "Las habitaciones no admiten el magenta: la habitación queda seleccionada (contorno azul).");
+
+    /// <summary>The Showing line after a new check: the old status may no longer be true.</summary>
+    public static string StillShownFromBefore => T("Still shown in magenta from your last click. Click a row to update it, or Stop showing.",
+        "Sigue en magenta desde su último clic. Haga clic en una fila para actualizarlo, o en Dejar de mostrar.");
 
     public static string SelectedToEdit => T("Selected: change it in the Properties palette.",
         "Seleccionado: cámbielo en la paleta Propiedades.");
