@@ -425,8 +425,8 @@ public static class Texts
         "Checks the open model before you send it, and selects the elements that need fixing.",
         "Revisa el modelo abierto antes de enviarlo y selecciona los elementos que hay que corregir.");
 
-    public static string TestPanel => T("Test", "Prueba");
-    public static string TestButton => T("Build test\nmodel", "Crear modelo\nde prueba");
+    /// <summary>Under the Check panel's drop-down arrow, so it is not mistaken for part of the normal check.</summary>
+    public static string TestButton => T("Build test model (demo)", "Crear modelo de prueba (demo)");
 
     public static string TestButtonTip => T(
         "In a new, empty project: builds a small model with three planted mistakes, to try Check model on.",
@@ -440,6 +440,13 @@ public static class Texts
         F("{0} · checked {1:HH:mm:ss}", "{0} · revisado {1:HH:mm:ss}", model, at);
 
     public static string SummaryLineTip => T("Show this rule in the list below", "Mostrar esta regla en la lista de abajo");
+
+    /// <summary>The panel's first button before any check; it reads Check again afterwards.</summary>
+    public static string CheckModelFirst => T("Check model", "Revisar modelo");
+    public static string CheckModelFirstTip => T("Check the open model", "Revisa el modelo abierto");
+
+    /// <summary>The headline while a check runs, so the button never looks dead.</summary>
+    public static string Checking => T("Checking…", "Revisando…");
 
     public static string CheckAgain => T("Check again", "Revisar de nuevo");
     public static string CheckAgainTip => T("Run the check again after fixing", "Vuelve a ejecutar la revisión después de corregir");
@@ -460,8 +467,43 @@ public static class Texts
     public static string RuleLabelCaption => T("Rule", "Regla");
     public static string AllRules => T("All rules", "Todas las reglas");
 
-    public static string RowHint => T("Click a row to select the element and zoom to it.",
-        "Haga clic en una fila para seleccionar el elemento y hacer zoom en él.");
+    public static string RowHint => T("Click a row to show the element in the view.",
+        "Haga clic en una fila para mostrar el elemento en la vista.");
+
+    /// <summary>
+    /// The line above the list that says which element the view shows: "Showing: RC 10cm · B1F · Fail: …".
+    /// The level part is left out when the element has no level.
+    /// </summary>
+    public static string Showing(string element, string? level, string status, string problem) =>
+        string.IsNullOrWhiteSpace(level)
+            ? F("Showing: {0} · {1}: {2}", "Mostrando: {0} · {1}: {2}", element, status, problem)
+            : F("Showing: {0} · {1} · {2}: {3}", "Mostrando: {0} · {1} · {2}: {3}", element, level, status, problem);
+
+    /// <summary>Added to the line for a pass row, so a correct element is not mistaken for a problem.</summary>
+    public static string NothingToFix => T("Nothing to fix here.", "No hay nada que corregir.");
+
+    public static string ShownInMagenta => T("Shown in magenta in the view. Stop showing before you save.",
+        "Se muestra en magenta en la vista. Pulse Dejar de mostrar antes de guardar.");
+
+    public static string NotVisibleOnlySelected => T("Not drawn in this view, so it is only selected (Revit may open another view).",
+        "No aparece en esta vista: solo queda seleccionado (Revit puede abrir otra vista).");
+
+    public static string NoHighlightOnlySelected => T("This view cannot show magenta, so the element is selected (blue outline) instead.",
+        "Esta vista no admite el magenta: el elemento queda seleccionado (contorno azul).");
+
+    /// <summary>Rooms are drawn only through subcategories that are off by default, so they are selected instead.</summary>
+    public static string RoomOnlySelected => T("Rooms cannot show magenta, so the room is selected (blue outline) instead.",
+        "Las habitaciones no admiten el magenta: la habitación queda seleccionada (contorno azul).");
+
+    /// <summary>The Showing line after a new check: the old status may no longer be true.</summary>
+    public static string StillShownFromBefore => T("Still shown in magenta from your last click. Click a row to update it, or Stop showing.",
+        "Sigue en magenta desde su último clic. Haga clic en una fila para actualizarlo, o en Dejar de mostrar.");
+
+    public static string SelectedToEdit => T("Selected: change it in the Properties palette.",
+        "Seleccionado: cámbielo en la paleta Propiedades.");
+
+    public static string SelectToEdit => T("Select to edit", "Seleccionar para editar");
+    public static string StopShowing => T("Stop showing", "Dejar de mostrar");
 
     public static string NothingCheckedInModel => T("Nothing was checked in this model.", "No se revisó nada en este modelo.");
 
@@ -533,11 +575,14 @@ public static class Texts
     public static string UndoColour => T("Before You Send: colour results", "Before You Send: colorear resultados");
     public static string UndoRecolour => T("Before You Send: update colours", "Before You Send: actualizar colores");
     public static string UndoClear => T("Before You Send: clear colours", "Before You Send: quitar colores");
+    public static string UndoShowElement => T("Before You Send: show element", "Before You Send: mostrar elemento");
+    public static string UndoStopShowing => T("Before You Send: stop showing element", "Before You Send: dejar de mostrar elemento");
     public static string UndoBuildTestModel => T("Build Before You Send test model", "Crear modelo de prueba de Before You Send");
 
     /// <summary>Names of the panel's actions, as Revit may list them.</summary>
     public static string ZoomActionName => T("Before You Send: zoom to element", "Before You Send: hacer zoom en el elemento");
     public static string RecheckActionName => T("Before You Send: check again", "Before You Send: revisar de nuevo");
+    public static string ShowActionName => T("Before You Send: select or stop showing", "Before You Send: seleccionar o dejar de mostrar");
     public static string ColourActionName => T("Before You Send: colour results", "Before You Send: colorear resultados");
 
     // ---- Test model (BuildTestModelCommand) -------------------------------------------------------

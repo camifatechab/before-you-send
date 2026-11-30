@@ -6,7 +6,8 @@ using ModelChecker.Core;
 namespace ModelChecker.Revit;
 
 /// <summary>
-/// Runs when Revit starts: adds the "Before You Send" tab with its Check and Test buttons.
+/// Runs when Revit starts: adds the "Before You Send" tab with its Check model button
+/// (and Build test model under the panel's drop-down arrow).
 /// The add-in speaks Revit's language: Spanish when Revit runs in Spanish, English otherwise.
 /// </summary>
 public class App : IExternalApplication
@@ -31,9 +32,10 @@ public class App : IExternalApplication
         };
         panel.AddItem(button);
 
-        // Kept in its own panel so it is not mistaken for part of the normal check.
-        var testPanel = application.CreateRibbonPanel(TabName, Texts.TestPanel);
-        testPanel.AddItem(new PushButtonData(
+        // One button on the ribbon: it opens the panel and runs the check. The demo model builder sits
+        // under the panel's drop-down arrow, so it is not mistaken for part of the normal check.
+        panel.AddSlideOut();
+        panel.AddItem(new PushButtonData(
             "BuildTestModel",
             Texts.TestButton,
             Assembly.GetExecutingAssembly().Location,

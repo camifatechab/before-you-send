@@ -47,7 +47,7 @@ The right-level check is the core of the project. The data checks (fire rating, 
 
 ## 7. Output
 
-- The **Before You Send panel** (docked in Revit): a headline that leads with the level check ("No element is on the wrong level." or "3 elements are on the wrong level.", red only then; "Levels could not be checked" when none could be), one summary line per rule in rules.json order (click one to show that rule), filters (fail, to review, cannot check, pass), and one row per result: worst first, then in rules.json order, then by element name. Clicking a row selects the element and zooms to it.
+- The **Before You Send panel** (docked in Revit): a headline that leads with the level check ("No element is on the wrong level." or "3 elements are on the wrong level.", red only then; "Levels could not be checked" when none could be), one summary line per rule in rules.json order (click one to show that rule), filters (fail, to review, cannot check, pass), and one row per result: worst first, then in rules.json order, then by element name. Clicking a row paints that element magenta in the active view (until the next click or **Stop showing**), zooms to it with some of its surroundings, and a line above the list says what is shown ("Showing: element · level · status: problem"); **Select to edit** selects it for the Properties palette. Rooms, and views that cannot take colour, are selected instead of painted. Each click is one Undo step, so click **Stop showing** or **Clear colours** before saving.
 - **Rule** (panel list): show all rules, or one rule on its own with its counts.
 - **Colour in view** (panel button): fail = red, to review = yellow in the active view, for the chosen rule only. This is a view setting, not a change to the elements; **Clear colours** puts back the colours the elements had before, in every view that was coloured. **Check again** updates the colours to the new results.
 - The failing elements selected in the model.
@@ -91,14 +91,14 @@ To make the zip for testers: `powershell -ExecutionPolicy Bypass -File scripts\p
 
 1. Open a Revit project (for example the Snowdon Towers sample that ships with Revit 2026).
 2. Go to the **Before You Send** tab and click **Check model**.
-3. The Before You Send panel opens. Click a row to zoom to the element, fix it in Revit, then click **Check again**.
+3. The Before You Send panel opens. Click a row to show the element in magenta, click **Select to edit**, fix it in Revit, then click **Check again**.
 4. Optional: **Colour in view** to see fails in red and elements to review in yellow; **Clear colours** when done.
 
 To change a limit, edit `rules.json` in the installed plugin folder and click **Check model** again.
 
 ### Sample data: the test model
 
-**Before You Send → Test → Build test model** draws a small model in a new, empty project (DefaultMetric template). It has exactly three planted mistakes, so every check has a known right answer:
+**Before You Send → Check panel drop-down arrow → Build test model (demo)** draws a small model in a new, empty project (DefaultMetric template). It has exactly three planted mistakes, so every check has a known right answer:
 
 | Planted mistake | Expected result |
 |---|---|

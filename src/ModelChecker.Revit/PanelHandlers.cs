@@ -29,7 +29,11 @@ internal static class PanelGuard
     }
 }
 
-/// <summary>Click a row: select the element and zoom to it.</summary>
+/// <summary>
+/// Click a row: the element is painted magenta in the active view and the view zooms to it with some of
+/// its surroundings. Where the view cannot take the magenta, or the element is not drawn in it, the
+/// element is selected instead, as before. The panel's line under the filters says which it was.
+/// </summary>
 public sealed class ZoomHandler : IExternalEventHandler
 {
     public long ElementId { get; set; }
@@ -40,26 +44,105 @@ public sealed class ZoomHandler : IExternalEventHandler
         {
             var uidoc = PanelGuard.MatchingDocument(app);
             if (uidoc == null)
-                return;
-
-            var id = new ElementId(ElementId);
-            if (uidoc.Document.GetElement(id) == null)
             {
-                TaskDialog.Show(PanelGuard.Title, Texts.ElementGone);
+                ResultsPanel.HideShowing();
+                return;
+            }
+
+            var doc = uidoc.Document;
+            var id = new ElementId(ElementId);
+            var element = doc.GetElement(id);
+            if (element == null)
+            {
+                Highlight.Drop(uidoc);
+                ResultsPanel.ShowNote(Texts.ElementGone, highlighted: false);
                 return;
             }
 
             var ids = new List<ElementId> { id };
-            uidoc.Selection.SetElementIds(ids);
-            uidoc.ShowElements(ids);
+            var view = uidoc.ActiveView;
+            if (!Highlight.IsVisibleIn(doc, view, id))
+            {
+                // Rooms in a 3D view, an element on another level's plan: Revit finds a view for it.
+                Highlight.Drop(uidoc);
+                uidoc.Selection.SetElementIds(ids);
+                uidoc.ShowElements(ids);
+                ResultsPanel.ShowNote(Texts.NotVisibleOnlySelected, highlighted: false);
+                return;
+            }
+
+            string note;
+            // Revit draws a room only through its Interior Fill and Reference subcategories, which are off
+            // by default, so magenta would not show; selecting draws its boundary and cross instead.
+            var isRoom = element is Autodesk.Revit.DB.Architecture.Room;
+            var highlighted = !isRoom
+                              && (Highlight.IsShowing(doc, view, id) // the same row again: only zoom
+                                  || (Highlight.CanPaint(doc, view) && Highlight.Paint(doc, view, id)));
+            if (highlighted)
+            {
+                // Revit's selection colour would hide the magenta.
+                uidoc.Selection.SetElementIds(new List<ElementId>());
+                note = Texts.ShownInMagenta;
+            }
+            else
+            {
+                Highlight.Drop(uidoc);
+                uidoc.Selection.SetElementIds(ids);
+                note = isRoom ? Texts.RoomOnlySelected : Texts.NoHighlightOnlySelected;
+            }
+
+            if (!Highlight.ZoomAround(uidoc, view, element))
+                uidoc.ShowElements(ids);
+            uidoc.RefreshActiveView();
+            ResultsPanel.ShowNote(note, highlighted);
         }
         catch (Exception ex)
         {
-            TaskDialog.Show(PanelGuard.Title, Texts.CannotZoom(ex.Message));
+            ResultsPanel.ShowNote(Texts.CannotZoom(ex.Message), highlighted: false);
         }
     }
 
     public string GetName() => Texts.ZoomActionName;
+}
+
+/// <summary>The two links of the panel's "Showing" line: Select to edit, and Stop showing.</summary>
+public sealed class ShowHandler : IExternalEventHandler
+{
+    public long ElementId { get; set; }
+
+    /// <summary>True = select the element for editing; false = stop showing it.</summary>
+    public bool Select { get; set; }
+
+    public void Execute(UIApplication app)
+    {
+        try
+        {
+            if (!Select)
+            {
+                Highlight.Drop(app.ActiveUIDocument);
+                return;
+            }
+
+            var uidoc = PanelGuard.MatchingDocument(app);
+            if (uidoc == null)
+                return;
+            var id = new ElementId(ElementId);
+            Highlight.Drop(uidoc); // never magenta and selected at once
+            if (uidoc.Document.GetElement(id) == null)
+            {
+                ResultsPanel.ShowNote(Texts.ElementGone, highlighted: false);
+                return;
+            }
+            uidoc.Selection.SetElementIds(new List<ElementId> { id });
+            ResultsPanel.ShowNote(Texts.SelectedToEdit, highlighted: false);
+        }
+        catch (Exception ex)
+        {
+            ResultsPanel.ShowNote(Texts.CannotZoom(ex.Message), highlighted: false);
+        }
+    }
+
+    public string GetName() => Texts.ShowActionName;
 }
 
 /// <summary>Check again from the panel. Views that still show the colours are updated to the new results.</summary>
@@ -69,10 +152,12 @@ public sealed class RecheckHandler : IExternalEventHandler
     {
         try
         {
+            Highlight.Drop(app.ActiveUIDocument);
             // Not selecting the fails here: the selection colour would hide the red and yellow.
             var outcome = CheckRunner.Run(app, selectFailing: false);
             if (outcome.Error != null)
             {
+                ResultsPanel.CheckDidNotRun();
                 TaskDialog.Show(CheckModelCommand.StoppedTitle, outcome.Error);
                 return;
             }
@@ -84,6 +169,7 @@ public sealed class RecheckHandler : IExternalEventHandler
         }
         catch (Exception ex)
         {
+            ResultsPanel.CheckDidNotRun();
             TaskDialog.Show(CheckModelCommand.StoppedTitle, Texts.CheckCrashed(ex.Message));
         }
     }
@@ -122,7 +208,11 @@ public sealed class ColourHandler : IExternalEventHandler
             {
                 var uidoc = PanelGuard.MatchingDocument(app);
                 if (uidoc != null)
+                {
+                    // First, or the magenta would be remembered as the element's original look.
+                    Highlight.Drop(uidoc);
                     Colour(uidoc, apply: true, RuleId);
+                }
                 return;
             }
 
@@ -132,6 +222,7 @@ public sealed class ColourHandler : IExternalEventHandler
                 TaskDialog.Show(PanelGuard.Title, Texts.OpenProjectFirst);
                 return;
             }
+            Highlight.Drop(app.ActiveUIDocument);
             Colour(app.ActiveUIDocument, apply: false, null);
         }
         catch (Exception ex)
@@ -352,7 +443,7 @@ public sealed class ColourHandler : IExternalEventHandler
     }
 
     /// <summary>False for a view another user owns in a workshared model: changing it would fail.</summary>
-    private static bool CanEdit(Document doc, View view)
+    internal static bool CanEdit(Document doc, View view)
     {
         if (!doc.IsWorkshared)
             return true;
@@ -383,7 +474,7 @@ public sealed class ColourHandler : IExternalEventHandler
     }
 
     /// <summary>Two open projects can have views with the same id, so the project is part of the key.</summary>
-    private static string DocKey(Document doc) => $"{doc.PathName}|{doc.Title}|";
+    internal static string DocKey(Document doc) => $"{doc.PathName}|{doc.Title}|";
 
     private static string Key(Document doc, ElementId viewId) => DocKey(doc) + viewId.Value;
 
@@ -415,7 +506,7 @@ public sealed class ColourHandler : IExternalEventHandler
 
     /// <summary>
     /// The elements of the rule categories (walls, doors, windows, rooms, floors) that show this plugin's
-    /// red or yellow in the view. Reads only.
+    /// red, yellow or the magenta of a shown element in the view. Reads only.
     /// </summary>
     private static List<ElementId> FindOurColours(Document doc, View view)
     {
@@ -428,7 +519,8 @@ public sealed class ColourHandler : IExternalEventHandler
             {
                 try
                 {
-                    if (IsOurColour(view.GetElementOverrides(id)))
+                    var look = view.GetElementOverrides(id);
+                    if (IsOurColour(look) || Highlight.IsOurs(look))
                         found.Add(id);
                 }
                 catch (Exception) { /* element that cannot have overrides */ }
@@ -458,8 +550,8 @@ public sealed class ColourHandler : IExternalEventHandler
             try
             {
                 var current = view.GetElementOverrides(id);
-                // Our own red or yellow (left by Undo, or saved in the model) is not a real original.
-                originals[elementId] = IsOurColour(current) ? new OverrideGraphicSettings() : current;
+                // Our own red, yellow or magenta (left by Undo, or saved in the model) is not a real original.
+                originals[elementId] = IsOurColour(current) || Highlight.IsOurs(current) ? new OverrideGraphicSettings() : current;
                 view.SetElementOverrides(id, Overrides(status == Status.Fail ? FailColour : ReviewColour, solid));
             }
             catch (Exception)

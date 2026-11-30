@@ -2,6 +2,7 @@ using System.Windows.Input;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Markup;
 using System.Windows.Media;
 using Autodesk.Revit.UI;
@@ -14,8 +15,9 @@ namespace ModelChecker.Revit;
 
 /// <summary>
 /// The dockable "Before You Send" panel: headline, one summary line per rule (click one to show that
-/// rule), rule choice, status filters, one entry per result (worst first), click an entry to zoom to the
-/// element, and buttons to check again, colour the view, clear colours and open the report.
+/// rule), rule choice, status filters, a line saying which element the view shows, one entry per result
+/// (worst first), click an entry to show the element in the view, and buttons to check (again), colour
+/// the view, clear colours and open the report.
 ///
 /// The panel lives outside Revit's command context, so every action that touches Revit is passed to
 /// Revit through an ExternalEvent (Revit runs it when it is safe to do so).
@@ -25,8 +27,9 @@ public static class ResultsPanel
     public static readonly DockablePaneId PaneId = new(new Guid("b2f1c0de-7a3e-4c55-9d2a-5e1f3b7c9a41"));
 
     private static ResultsPage? page;
-    private static ExternalEvent? zoomEvent, colourEvent, recheckEvent;
+    private static ExternalEvent? zoomEvent, colourEvent, recheckEvent, showEvent;
     private static readonly ZoomHandler zoom = new();
+    private static readonly ShowHandler show = new();
     private static readonly ColourHandler colour = new();
     private static readonly RecheckHandler recheck = new();
 
@@ -41,6 +44,7 @@ public static class ResultsPanel
         zoomEvent = ExternalEvent.Create(zoom);
         colourEvent = ExternalEvent.Create(colour);
         recheckEvent = ExternalEvent.Create(recheck);
+        showEvent = ExternalEvent.Create(show);
     }
 
     /// <summary>Puts a new outcome in the panel and opens it; falls back to a summary window if it cannot.</summary>
@@ -85,7 +89,30 @@ public static class ResultsPanel
         colourEvent?.Raise();
     }
 
-    public static void RequestRecheck() => recheckEvent?.Raise();
+    /// <summary>Check model / Check again. False if Revit did not take the request.</summary>
+    public static bool RequestRecheck() => recheckEvent?.Raise() == ExternalEventRequest.Accepted;
+
+    /// <summary>The check stopped with a message: the headline goes back to what it said before.</summary>
+    public static void CheckDidNotRun() => page?.RestoreHeadline();
+
+    /// <summary>Select to edit: the shown element becomes a normal selection, for the Properties palette.</summary>
+    public static void RequestSelect(long elementId)
+    {
+        show.ElementId = elementId;
+        show.Select = true;
+        showEvent?.Raise();
+    }
+
+    public static void RequestStopShowing()
+    {
+        show.Select = false;
+        showEvent?.Raise();
+    }
+
+    /// <summary>What the view does with the clicked element (shown in magenta, only selected, …).</summary>
+    public static void ShowNote(string note, bool highlighted) => page?.ShowNote(note, highlighted);
+
+    public static void HideShowing() => page?.HideShowing();
 
     private sealed class Provider(ResultsPage content) : IDockablePaneProvider
     {
@@ -107,6 +134,7 @@ public sealed class ResultRow
     public required string Element { get; init; }
     public required string Level { get; init; }
     public required string Message { get; init; }
+    public required ModelChecker.Core.Status Kind { get; init; }
 
     /// <summary>The rule line is shown only when the list mixes several rules.</summary>
     public required Visibility RuleVisibility { get; init; }
@@ -172,6 +200,29 @@ public sealed class ResultsPage : Page
     private readonly ListBox list = new();
     private readonly TextBlock empty = new() { Foreground = Grey, Margin = new Thickness(4, 8, 4, 8), TextWrapping = TextWrapping.Wrap };
     private readonly Button openReport;
+    private readonly Button checkButton;
+
+    /// <summary>The "Showing: …" line between the filters and the list, with a magenta edge like the view.</summary>
+    private static readonly Brush MagentaEdge = new SolidColorBrush(Color.FromRgb(200, 0, 200));
+    private readonly Border showingBox = new()
+    {
+        BorderBrush = MagentaEdge,
+        BorderThickness = new Thickness(3, 0, 0, 0),
+        Background = new SolidColorBrush(Color.FromRgb(252, 242, 252)),
+        Padding = new Thickness(6, 3, 4, 4),
+        Margin = new Thickness(0, 2, 0, 6),
+        Visibility = Visibility.Collapsed,
+    };
+    private readonly TextBlock showingText = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock showingNote = new() { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+    private readonly TextBlock selectLink = new() { FontSize = 11, Margin = new Thickness(0, 2, 12, 0) };
+    private readonly TextBlock stopLink = new() { FontSize = 11, Margin = new Thickness(0, 2, 0, 0) };
+    private long shownId;
+
+    /// <summary>True while the shown element is magenta in the view (not only selected).</summary>
+    private bool shownMagenta;
+    private string? headlineBefore;
+    private Brush? headlineBrushBefore;
     private CheckOutcome? outcome;
     private bool rebuildingRules;
 
@@ -181,9 +232,12 @@ public sealed class ResultsPage : Page
         Title = "Before You Send";
 
         var buttons = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-        buttons.Children.Add(MakeButton(Texts.CheckAgain, Texts.CheckAgainTip, ResultsPanel.RequestRecheck));
-        buttons.Children.Add(MakeButton(Texts.ColourInView, Texts.ColourInViewTip, () => ResultsPanel.RequestColours(true)));
-        buttons.Children.Add(MakeButton(Texts.ClearColours, Texts.ClearColoursTip, () => ResultsPanel.RequestColours(false)));
+        // Reads Check model before the first check and Check again after; it runs the check either way.
+        checkButton = MakeButton(Texts.CheckModelFirst, Texts.CheckModelFirstTip, StartCheck);
+        buttons.Children.Add(checkButton);
+        // The handlers put the shown element's look back first, so the Showing line goes too.
+        buttons.Children.Add(MakeButton(Texts.ColourInView, Texts.ColourInViewTip, () => { HideShowing(); ResultsPanel.RequestColours(true); }));
+        buttons.Children.Add(MakeButton(Texts.ClearColours, Texts.ClearColoursTip, () => { HideShowing(); ResultsPanel.RequestColours(false); }));
         openReport = MakeButton(Texts.OpenReport, Texts.OpenReportTip, OpenReport);
         buttons.Children.Add(openReport);
 
@@ -213,13 +267,25 @@ public sealed class ResultsPage : Page
         list.PreviewMouseLeftButtonUp += (_, e) =>
         {
             if ((e.OriginalSource as FrameworkElement)?.DataContext is ResultRow row)
-                ResultsPanel.RequestZoom(row.Id);
+                ShowRow(row);
         };
+        // Enter only, not the arrow keys: each show is an Undo step and marks the model as changed.
         list.KeyUp += (_, e) =>
         {
-            if (e.Key is Key.Up or Key.Down or Key.Enter && list.SelectedItem is ResultRow row)
-                ResultsPanel.RequestZoom(row.Id);
+            if (e.Key == Key.Enter && list.SelectedItem is ResultRow row)
+                ShowRow(row);
         };
+
+        selectLink.Inlines.Add(MakeLink(Texts.SelectToEdit, () => ResultsPanel.RequestSelect(shownId)));
+        stopLink.Inlines.Add(MakeLink(Texts.StopShowing, () => { HideShowing(); ResultsPanel.RequestStopShowing(); }));
+        var links = new WrapPanel();
+        links.Children.Add(selectLink);
+        links.Children.Add(stopLink);
+        var showingLines = new StackPanel();
+        showingLines.Children.Add(showingText);
+        showingLines.Children.Add(showingNote);
+        showingLines.Children.Add(links);
+        showingBox.Child = showingLines;
 
         var hint = new TextBlock { Foreground = Grey, FontSize = 11, TextWrapping = TextWrapping.Wrap, Text = Texts.RowHint };
 
@@ -234,6 +300,7 @@ public sealed class ResultsPage : Page
         top.Children.Add(ruleLabel);
         top.Children.Add(ruleChoice);
         top.Children.Add(filters);
+        top.Children.Add(showingBox);
 
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -258,14 +325,105 @@ public sealed class ResultsPage : Page
     public void Show(CheckOutcome result)
     {
         outcome = result;
+        headlineBefore = null;
         headline.Text = result.Headline;
         headline.Foreground = result.HeadlineIsAlarm ? Red : Brushes.Black;
+        checkButton.Content = Texts.CheckAgain;
+        checkButton.ToolTip = Texts.CheckAgainTip;
+        // After the ribbon's Check model (a read-only command that cannot change the view) the shown element
+        // keeps its magenta, but its old status may be out of date: the line then only says it is still shown.
+        if (showingBox.Visibility == Visibility.Visible)
+            StillShownFromBefore();
         meta.Text = Texts.Checked(result.ModelTitle, result.CheckedAt) +
                     (result.ReportPath == null ? " · " + result.ReportNote : "");
         openReport.IsEnabled = result.ReportPath != null;
         ShowSummary(Overview.Lines(result.Summary));
         RebuildRules();
         ShowRule();
+    }
+
+    /// <summary>
+    /// A row was clicked: the line says at once which element is meant and why; Revit then shows it and
+    /// the note under the line says how (magenta, or only selected).
+    /// </summary>
+    internal void ShowRow(ResultRow row)
+    {
+        shownId = row.Id;
+        var line = ElementFocus.InfoLine(row.Element, row.Level, row.Kind, row.Message);
+        var pass = row.Kind == ModelChecker.Core.Status.Pass;
+        showingText.Text = pass ? "✓ " + line : line;
+        showingText.Foreground = pass ? Green : DarkText;
+        showingNote.Text = "";
+        showingNote.Visibility = Visibility.Collapsed;
+        selectLink.Visibility = Visibility.Visible;
+        stopLink.Visibility = Visibility.Collapsed;
+        shownMagenta = false;
+        showingBox.Visibility = Visibility.Visible;
+        ResultsPanel.RequestZoom(row.Id);
+    }
+
+    /// <summary>A new check ran: no old status in the line, only that the magenta is still there.</summary>
+    private void StillShownFromBefore()
+    {
+        if (!shownMagenta)
+        {
+            HideShowing(); // only selected: nothing is left in the view to explain
+            return;
+        }
+        showingText.Text = Texts.StillShownFromBefore;
+        showingText.Foreground = DarkText;
+        showingNote.Text = "";
+        showingNote.Visibility = Visibility.Collapsed;
+        selectLink.Visibility = Visibility.Collapsed;
+        stopLink.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>What Revit did with the element; Stop showing only while it is magenta.</summary>
+    internal void ShowNote(string note, bool highlighted)
+    {
+        if (showingBox.Visibility != Visibility.Visible)
+            return;
+        showingNote.Text = note;
+        showingNote.Visibility = string.IsNullOrEmpty(note) ? Visibility.Collapsed : Visibility.Visible;
+        stopLink.Visibility = highlighted ? Visibility.Visible : Visibility.Collapsed;
+        shownMagenta = highlighted;
+    }
+
+    internal void HideShowing()
+    {
+        showingBox.Visibility = Visibility.Collapsed;
+        showingText.Text = "";
+        showingNote.Text = "";
+        shownMagenta = false;
+    }
+
+    /// <summary>Check model / Check again: says "Checking…" at once, so the click never looks dead.</summary>
+    private void StartCheck()
+    {
+        HideShowing();
+        ShowChecking();
+        if (!ResultsPanel.RequestRecheck())
+            RestoreHeadline();
+    }
+
+    internal void ShowChecking()
+    {
+        if (headlineBefore == null)
+        {
+            headlineBefore = headline.Text;
+            headlineBrushBefore = headline.Foreground;
+        }
+        headline.Text = Texts.Checking;
+        headline.Foreground = Brushes.Black;
+    }
+
+    internal void RestoreHeadline()
+    {
+        if (headlineBefore == null)
+            return;
+        headline.Text = headlineBefore;
+        headline.Foreground = headlineBrushBefore ?? Brushes.Black;
+        headlineBefore = null;
     }
 
     /// <summary>
@@ -374,6 +532,7 @@ public sealed class ResultsPage : Page
                     Element = r.ElementName,
                     Level = r.Level ?? "",
                     Message = r.Message,
+                    Kind = r.Status,
                     RuleVisibility = ruleLine,
                 });
             }
@@ -436,6 +595,13 @@ public sealed class ResultsPage : Page
                 FlowDirection.LeftToRight, typeface, SystemFonts.MessageFontSize, Brushes.Black, 1.0).WidthIncludingTrailingWhitespace)
             .Max();
         return Math.Max(84, Math.Ceiling(widest + 10));
+    }
+
+    private static Hyperlink MakeLink(string text, Action onClick)
+    {
+        var link = new Hyperlink(new Run(text)) { Foreground = new SolidColorBrush(Color.FromRgb(0, 90, 170)) };
+        link.Click += (_, _) => onClick();
+        return link;
     }
 
     private static Button MakeButton(string text, string tip, Action onClick)
