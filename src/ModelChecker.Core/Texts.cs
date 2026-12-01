@@ -418,7 +418,7 @@ public static class Texts
 
     // ---- Ribbon (App) -----------------------------------------------------------------------------
 
-    public static string CheckPanel => T("Check", "Revisar");
+    public static string CheckPanel => T("Review", "Revisión");
     public static string CheckButton => T("Check\nmodel", "Revisar\nmodelo");
 
     public static string CheckButtonTip => T(
