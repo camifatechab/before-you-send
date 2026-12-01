@@ -36,6 +36,8 @@
   <!-- The rules ship next to the plugin, so users can edit them without touching code. -->
   <ItemGroup>
     <None Include="..\..\rules.json" Link="rules.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Resources\check32.png" LogicalName="check32.png" />
+    <EmbeddedResource Include="Resources\check16.png" LogicalName="check16.png" />
   </ItemGroup>
 
 </Project>

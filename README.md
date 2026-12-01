@@ -98,7 +98,7 @@ To change a limit, edit `rules.json` in the installed plugin folder and click **
 
 ### Sample data: the test model
 
-**Before You Send → Check panel drop-down arrow → Build test model (demo)** draws a small model in a new, empty project (DefaultMetric template). It has exactly three planted mistakes, so every check has a known right answer:
+`samples/BYS test model.rvt` is a small model with exactly three planted mistakes, so every check has a known right answer. Open it and click **Check model**. (It was drawn by `BuildTestModelCommand`, which is kept in the code but no longer has a ribbon button.)
 
 | Planted mistake | Expected result |
 |---|---|
