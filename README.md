@@ -127,6 +127,7 @@ Everything else passes. The button refuses to run in a project that already has 
 ### AI / agent use
 
 - **Tools:** Claude Code (Claude Opus 5.5) for development. A second Claude model (Fable) gave independent reviews.
+- **Presentation video:** the short commercial shown in the final presentation was made with Higgsfield, Gemini, ChatGPT and Claude. It is not part of the plugin.
 - **Delegated to AI:** the C# code, the automatic tests, the install scripts, and first drafts of the diagrams, the Spanish texts and this documentation.
 - **Student-directed:** the problem and the survey; the choice of Revit and of a plugin; the rules and their limits; making the right-level check the core feature; the panel's wording, colours and behaviour; testing in Revit on real models; and deciding which reviews to ask for and which changes to accept.
 
