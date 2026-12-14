@@ -66,4 +66,4 @@ Please send: your Revit version (**Help > About Autodesk Revit 2026**), your Win
 what you did, what you expected, and what happened. A screenshot helps. If Revit showed an error,
 copy its text.
 
-Send it to: [CONTACT METHOD TO BE ADDED]
+Send it to: the person who gave you the plugin

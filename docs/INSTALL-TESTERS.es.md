@@ -65,4 +65,4 @@ Envíe: su versión de Revit (**Ayuda > Acerca de Autodesk Revit 2026**), el idi
 qué hizo, qué esperaba y qué pasó. Una captura de pantalla ayuda. Si Revit mostró un error,
 copie su texto.
 
-Envíelo a: [MEDIO DE CONTACTO POR AGREGAR]
+Envíelo a: la persona que le dio el complemento

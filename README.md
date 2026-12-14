@@ -120,7 +120,7 @@ To change a limit, edit `rules.json` in the installed plugin folder and click **
 | One door is 762 mm wide | Doors are at least 900 mm wide: 1 fail |
 | One wall is assigned to Level 1 but stands on Level 2 | Walls are on the right level: 1 fail |
 
-Everything else passes. The button refuses to run in a project that already has walls, so it never changes real work.
+Everything else passes.
 
 ## 12. AI / Agent Development
 

@@ -22,7 +22,7 @@ function Say([string]$en, [string]$es, [string]$colour = '') {
 }
 
 if ([string]::IsNullOrWhiteSpace($Contact)) {
-    Say 'Give the contact testers should send feedback to, for example: -Contact "name@example.com". The guides in the zip would otherwise say the contact is still to be added. Nothing was packaged.' `
+    Say 'Give the contact testers should send feedback to, for example: -Contact "name@example.com". The guides in the zip would otherwise only say "the person who gave you the plugin". Nothing was packaged.' `
         'Indique el contacto al que los evaluadores deben enviar sus comentarios, por ejemplo: -Contact "nombre@example.com". Si no, las guías del zip dirían que el contacto aún falta. No se creó ningún paquete.' 'Yellow'
     exit 1
 }
@@ -67,7 +67,7 @@ Copy-Item (Join-Path $repo 'src\ModelChecker.Revit\BeforeYouSend.addin') $stage
 Copy-Item (Join-Path $PSScriptRoot 'tester\*') $stage
 
 # The guides, with the contact filled in, as .md and as .txt (Notepad opens .txt on double-click).
-$placeholders = '[CONTACT METHOD TO BE ADDED]', '[MEDIO DE CONTACTO POR AGREGAR]'
+$placeholders = 'the person who gave you the plugin', 'la persona que le dio el complemento'
 $utf8Bom = New-Object Text.UTF8Encoding $true
 foreach ($guide in 'INSTALL-TESTERS.md', 'INSTALL-TESTERS.es.md') {
     $text = [IO.File]::ReadAllText((Join-Path $repo "docs\$guide"))
