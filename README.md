@@ -99,7 +99,7 @@ Requirements to build: Windows, Revit 2026, the .NET 8 SDK or newer. Testers who
 
 Run the tests with `dotnet test tests\ModelChecker.Core.Tests`.
 
-To make the zip for testers: `powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Contact "how testers reach you"` (optional `-OutDir <folder>`). The contact is written into the packaged guides only.
+To make the zip for testers: `powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Contact "how testers reach you"` (optional `-OutDir <folder>`). The contact is written into the packaged guides only. The zip also includes the sample model.
 
 ## 11. How to Use the Application
 

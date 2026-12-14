@@ -65,6 +65,8 @@ foreach ($name in ($dlls + 'ModelChecker.Revit.deps.json', 'rules.json')) {
 }
 Copy-Item (Join-Path $repo 'src\ModelChecker.Revit\BeforeYouSend.addin') $stage
 Copy-Item (Join-Path $PSScriptRoot 'tester\*') $stage
+# The sample model with three planted mistakes, which the guides ask testers to open first.
+Copy-Item (Join-Path $repo 'samples\BYS test model.rvt') $stage
 
 # The guides, with the contact filled in, as .md and as .txt (Notepad opens .txt on double-click).
 $placeholders = 'the person who gave you the plugin', 'la persona que le dio el complemento'

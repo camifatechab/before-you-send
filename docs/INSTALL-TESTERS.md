@@ -28,12 +28,11 @@ You now have a **Before You Send** tab in the ribbon.
 
 ## Try it
 
-1. Create a new, empty project: **File > New > Project**, with a metric template
-   (for example DefaultMetric).
-2. On the **Before You Send** tab, open the small arrow under the **Check** panel and click **Build test model (demo)**. It draws a small model with three planted
-   mistakes. It only runs in an empty project, so it never changes your own work.
-3. Click **Before You Send > Check > Check model**. The results panel should show three fails:
-   a wall with no fire rating, a door narrower than 900 mm, and a wall on the wrong level.
+1. In Revit, choose **File > Open > Project** and open `BYS test model.rvt`, in the extracted folder.
+   It is a small model with three planted mistakes.
+2. On the **Before You Send** tab, click **Check model**.
+3. The results panel should show three fails: a wall with no fire rating, a door narrower than 900 mm,
+   and a wall on the wrong level.
 4. Click a row to show the element in magenta and zoom to it. Try **Colour in view**, **Clear colours** and **Check again**.
    Before you save, click **Stop showing** or **Clear colours**: otherwise the magenta and the colours are saved in the file.
 5. Then try it on one of your own projects (a copy, if you prefer).
