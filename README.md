@@ -4,8 +4,11 @@ A Revit 2026 plugin that checks a model for missing or wrong information before 
 
 The code projects keep their working name `ModelChecker`; users only see "Before You Send".
 
-> Status: proof-of-concept for the Technical Design Review (3 Dec 2026).
-> Sections marked *(to do)* are filled in as the project develops.
+> Status: working MVP, final project version (December 2026). 120 automatic tests pass.
+
+![The Before You Send panel after checking the sample model](docs/images/results-panel.png)
+
+*The results panel on the sample model: one wall on the wrong level, one empty fire rating, one narrow door.*
 
 **Español:** el complemento sigue el idioma de Revit. Si Revit está en español, la cinta, el panel, los mensajes y los informes CSV aparecen en español; en cualquier otro idioma, en inglés. No hay un selector de idioma. Instrucciones de instalación en español: [docs/INSTALL-TESTERS.es.md](docs/INSTALL-TESTERS.es.md).
 
@@ -45,6 +48,10 @@ The right-level check groups levels into storeys (levels marked Building Story; 
 
 The right-level check is the core of the project. The data checks (fire rating, room name and number, door width) are simple supporting rules set in `rules.json`. IDS (buildingSMART Information Delivery Specification) is not part of the MVP: after review with the course instructor, IDS describes how information is named for exchange, and it cannot express where elements are placed.
 
+What happens from the click to the fix, including the paths when something goes wrong:
+
+![Workflow diagram](docs/diagrams/workflow.svg)
+
 ## 7. Output
 
 - The **Before You Send panel** (docked in Revit): a headline that leads with the level check ("No element is on the wrong level." or "3 elements are on the wrong level.", red only then; "Levels could not be checked" when none could be), one summary line per rule in rules.json order (click one to show that rule), filters (fail, to review, cannot check, pass), and one row per result: worst first, then in rules.json order, then by element name. Clicking a row paints that element magenta in the active view (until the next click or **Stop showing**), zooms to it with some of its surroundings, and a line above the list says what is shown ("Showing: element · level · status: problem"); **Select to edit** selects it for the Properties palette. Rooms, and views that cannot take colour, are selected instead of painted. Each click is one Undo step, so click **Stop showing** or **Clear colours** before saving.
@@ -55,14 +62,21 @@ The right-level check is the core of the project. The data checks (fire rating, 
 
 ## 8. System Architecture
 
-```
-Revit (open model) ── walls, doors, rooms + their properties ──► RevitFacts (plugin)
-rules.json ──────────── rules and limits ───────────────────────► RuleSet (Core)
-RevitFacts ──────────── plain element facts ────────────────────► Checker (Core)
-Checker ─────────────── pass / fail / cannot-check results ─────► CheckRunner (plugin)
-CheckRunner ─────────── ids of failing elements ────────────────► Revit selection
-CheckRunner ─────────── all results ────────────────────────────► CSV report + results panel
-```
+The project has two parts. The **plugin** talks to Revit: it reads the model and shows the results. The **Core library** holds the rules and the checking, and knows nothing about Revit. This split lets the checking be tested without opening Revit, and a new Revit version would mostly affect the plugin part.
+
+**Which parts exist**
+
+![Architecture diagram](docs/diagrams/architecture.svg)
+
+**What information moves between them**
+
+![Data-flow diagram](docs/diagrams/dataflow.svg)
+
+**Who talks to whom, in order, after one click on Check model**
+
+![Sequence diagram](docs/diagrams/sequence.svg)
+
+Everything runs on the user's computer, inside Revit. Nothing is sent over the internet. The rules are stored in `rules.json` and the results in CSV files.
 
 - `src/ModelChecker.Core`: the rules and the checking. Knows nothing about Revit, so it is tested on its own.
 - `src/ModelChecker.Revit`: the plugin. Reads the model and shows the results.
@@ -110,13 +124,39 @@ Everything else passes. The button refuses to run in a project that already has 
 
 ## 12. AI / Agent Development
 
-*(to do)* Which AI tools were used, what was delegated, what stayed student-directed, and at least one significant AI error with how it was found, verified and corrected.
+### AI / agent use
+
+- **Tools:** Claude Code (Claude Opus 5.5) for development. A second Claude model (Fable) gave independent reviews.
+- **Delegated to AI:** the C# code, the automatic tests, the install scripts, and first drafts of the diagrams, the Spanish texts and this documentation.
+- **Student-directed:** the problem and the survey; the choice of Revit and of a plugin; the rules and their limits; making the right-level check the core feature; the panel's wording, colours and behaviour; testing in Revit on real models; and deciding which reviews to ask for and which changes to accept.
+
+### How AI output was checked
+
+- 120 automatic tests with planted errors, run without Revit.
+- A sample model with three planted mistakes, so the right answer is known.
+- Runs in Revit on larger models, looking for results that did not make sense.
+- Independent reviews of the code and of the exported results.
+
+### Significant AI error 1: correct walls reported as wrong
+
+1. **What the AI proposed.** To find the storey an element stands on, its first version raised the base of the element by 300 mm, to forgive walls that start slightly below their level.
+2. **How the problem was discovered.** On Autodesk's Snowdon Towers sample it reported 228 walls and 13 doors on the wrong level. That many errors is not believable in a showcase model.
+3. **How it was verified.** An independent review was requested and traced one roof door to that line of code: the margin had pushed it into the storey above. All results were then exported to CSV and grouped. Most of the remaining cases were soffits that correctly hang from the level above.
+4. **How it was corrected.** The check now uses the storey that really holds the element, and unclear cases became "to review" instead of "fail". On the same data, wall fails went from 228 to 26 (plus 31 to review), and door fails from 13 to 0 (plus 3 to review).
+
+### Significant AI error 2: wrong software version
+
+1. **What the AI proposed.** It assumed that Revit 2026 uses .NET 8 and built the plugin for it.
+2. **How the problem was discovered.** The first build failed: the installed Revit needed a newer version.
+3. **How it was verified.** The version of the installed Revit library was read directly. It was the 2026.5 update, which runs on .NET 10.
+4. **How it was corrected.** The plugin first moved to .NET 10. It was later built against the reference package of an early 2026 release, on .NET 8, so that it is compatible with every Revit 2026 update.
 
 ## 13. Known Limitations
 
-- The right-level check is a rule of thumb with settings (1.5 m storey merge, 300 mm tolerance). Split-level buildings (several blocks with their own levels) and multi-storey walls give "to review" results that need a person's judgement. Tested so far on Autodesk's Snowdon Towers sample, the Golden Nugget sample and the planted test model.
+- The right-level check is a rule of thumb with settings (1.5 m storey merge, 300 mm tolerance). Split-level buildings (several blocks with their own levels) and multi-storey walls give "to review" results that need a person's judgement. Tested so far on four models: the planted test model, Autodesk's Snowdon Towers sample, the Golden Nugget sample and a classmate's model made in Chinese Revit.
 - Data rules check that a value is present, not that it is correct, and apply to every element of a category (no filter yet, e.g. not every wall needs a fire rating).
 - Checking native Revit parameters approximates, but is not the same as, what an exported IFC file will contain.
+- Not yet tested by other users on their own computers.
 - Only Revit 2026; property names that are not built in depend on the Revit language.
 - Walls, doors and rooms only; linked models are not checked; phases and design options are not filtered.
 
@@ -125,4 +165,5 @@ Everything else passes. The button refuses to run in a project that already has 
 - Data rules from an IDS file, and checking the exported IFC against it, mapping each failure back to its Revit element.
 - Naming-convention rules, a rule editor in Revit, BCF issue export.
 - Per-block storeys for split-level sites.
+- Traditional Chinese texts; grouping of repeated rows in the panel.
 - An AutoCAD version for layer standards.
